@@ -1,0 +1,1408 @@
+@using System.Reflection
+@using Microsoft.AspNetCore.Html
+@model IEnumerable<EmployeeHealthCheckup>
+@{
+    ViewData["Title"] = "Patient Records";
+    var canWrite = User.IsInRole("Admin") || User.IsInRole("User");
+    var records = Model.ToList();
+    var searchText = ViewBag.SearchText as string ?? string.Empty;
+    var recordSections = new (string Title, string[] Fields)[]
+    {
+        ("Employee Details", new[] { "RegnNo", "CheckupDate", "EmployeeName", "Mobile", "EmployeeDistinguishingNo", "EmpCode", "AadhaarNo", "FactoryName", "ContractorName", "Sex", "FatherHusbandName", "DateOfBirth", "Age", "IdentificationMark", "NatureOfJob", "Department", "YearOfEmployment", "EmploymentYears", "Address" }),
+        ("General Survey", new[] { "Health", "HeightCM", "WeightKG", "BMI", "BloodGroup", "RBS", "HB" }),
+        ("Eye Vision", new[] { "EyeVision", "UseOfGlass", "DistanceVisionRE", "DistanceVisionLE", "NearVisionRE", "NearVisionLE", "ColorVision" }),
+        ("Hearing", new[] { "Hearing", "Audiometry", "RightEarDB", "LeftEarDB" }),
+        ("Respiratory System and Chest Measurement", new[] { "Inspiration", "Expiration", "RespiratoryRatePerMin", "PFT", "FVC", "FEV1FVC", "XRay", "RespiratoryRemark" }),
+        ("Cardiovascular System", new[] { "PulseRatePerMin", "HeartSound", "BPSystolicMMHG", "BPDiastolicMMHG", "ECG", "CardiovascularRemark" }),
+        ("Abdomen", new[] { "Tenderness", "Liver", "Spleen" }),
+        ("Nervous System", new[] { "NervousSystem", "HistoryOfFits", "Epilepsy", "MentalHealthRemark", "LocomotorSystem", "SkinCondition", "Hernia", "Hydrocele", "PresentComplaint" }),
+        ("Summary of Findings", new[] { "HeartDisease", "Hypertension", "DiabetesMellitus", "SummaryEpilepsy", "TB", "Others", "OccupationalDisease", "FurtherInvestigationRecommendation" })
+    };
+    var auditFields = new[] { "CreatedByName", "CreatedDate", "UpdatedByName", "UpdatedDate" };
+}
+
+<form asp-action="Index" method="get" class="record-search-form mb-3" data-app-loader-form="true" data-app-loader-text="Searching patient records...">
+    <div class="d-flex justify-content-end gap-2 align-items-end flex-wrap">
+        <div class="record-search-box">
+            @* <label class="form-label" for="searchText">Search</label> *@
+            <input class="form-control" id="searchText" name="searchText" value="@searchText" placeholder="Search by employee name, mobile no">
+        </div>
+        <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary">Search</button>
+            <a asp-action="Index" class="btn btn-secondary">Clear</a>
+            @if (canWrite)
+            {
+                <a asp-action="Create" class="btn btn-success" data-app-loader="true" data-app-loader-text="Opening Add Record...">Add Record</a>
+            }
+        </div>
+    </div>
+</form>
+
+<div class="table-responsive">
+    <table class="table table-striped align-middle">
+        <thead>
+        <tr>
+            <th>Regn No</th>
+            <th>Emp Code</th>
+            <th>Emp Name</th>
+            <th>ED No</th>
+            <th>Mobile</th>
+            <th>Contractor Name</th>
+            <th>Age</th>
+            <th>Gender</th>
+            <th>Checkup Date</th>
+            <th class="text-end">Actions</th>
+        </tr>
+        </thead>
+        <tbody>
+        @if (records.Count == 0)
+        {
+            <tr>
+                <td colspan="10" class="text-center text-muted py-4">No patient records found.</td>
+            </tr>
+        }
+        @foreach (var record in records)
+        {
+            var viewModalId = $"recordView{record.Id}";
+            var editModalId = $"recordEdit{record.Id}";
+            <tr>
+                <td>@(record.RegnNo?.ToString() ?? record.Id.ToString())</td>
+                <td>@record.EmpCode</td>
+                <td><div class="fw-semibold">@record.EmployeeName</div></td>
+                <td>@record.EmployeeDistinguishingNo</td>
+                <td>@record.Mobile</td>
+                <td>@record.ContractorName</td>
+                <td>@record.Age</td>
+                <td>@record.Sex</td>
+                <td>@((record.CheckupDate ?? record.CreatedAt).ToLocalTime().ToString("dd MMM yyyy hh:mm:ss tt"))</td>
+                <td class="text-end">
+                    <button type="button" class="btn btn-sm btn-secondary" data-bs-toggle="modal" data-bs-target="#@viewModalId">View</button>
+                    @if (canWrite)
+                    {
+                        <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#@editModalId">Edit</button>
+                    }
+                    @if (User.IsInRole("Admin"))
+                    {
+                        <form asp-action="Delete" asp-route-id="@record.Id" method="post" class="d-inline">
+                            <button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('Delete this record?')">Delete</button>
+                        </form>
+                    }
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>
+
+@foreach (var record in records)
+{
+    var viewModalId = $"recordView{record.Id}";
+    var editModalId = $"recordEdit{record.Id}";
+
+    <div class="modal fade" id="@viewModalId" tabindex="-1" aria-labelledby="@($"{viewModalId}Label")" aria-hidden="true">
+        <div class="modal-dialog modal-fullscreen">
+            <div class="modal-content records-modal-content">
+                <div class="modal-header">
+                    <div>
+                        <h2 class="modal-title h4" id="@($"{viewModalId}Label")">@record.EmployeeName</h2>
+                        <p class="text-muted mb-0">Complete employee health checkup details</p>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="container-fluid py-3">
+                        @foreach (var section in recordSections)
+                        {
+                            <div class="card section-card">
+                                <div class="card-body">
+                                    <h5 class="section-title">@(section.Title)</h5>
+                                    <div class="row g-3">
+                                        @foreach (var field in section.Fields)
+                                        {
+                                            var property = Property(field);
+                                            <div class="@FieldColumnClass(section.Title, field)">
+                                                <label class="form-label">@Label(field)</label>
+                                                @if (field == "Address" || field == "FurtherInvestigationRecommendation")
+                                                {
+                                                    <textarea class="form-control" rows="3" readonly>@FormatValue(property.GetValue(record))</textarea>
+                                                }
+                                                else
+                                                {
+                                                    <input class="form-control" value="@FormatValue(property.GetValue(record))" readonly>
+                                                }
+                                            </div>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                        <div class="card section-card">
+                            <div class="card-body">
+                                <h5 class="section-title">Audit</h5>
+                                <div class="row g-3">
+                                    @foreach (var field in auditFields)
+                                    {
+                                        var property = Property(field);
+                                        <div class="col-md-3">
+                                            <label class="form-label">@Label(field)</label>
+                                            <input class="form-control" value="@FormatValue(property.GetValue(record))" readonly>
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                        <div class="card section-card">
+                            <div class="card-body">
+                                <h5 class="section-title">Photo & Signature</h5>
+                                <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Photo</label>
+                                <div class="record-media-preview">
+                                    @if (record.Photo is { Length: > 0 })
+                                    {
+                                        <img src="@($"data:{record.PhotoContentType ?? "image/png"};base64,{Convert.ToBase64String(record.Photo)}")" alt="Employee photo">
+                                    }
+                                    else
+                                    {
+                                        <span>Photo not uploaded</span>
+                                    }
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Signature</label>
+                                <div class="record-media-preview signature">
+                                    @if (record.Signature is { Length: > 0 })
+                                    {
+                                        <img src="@($"data:{record.SignatureContentType ?? "image/png"};base64,{Convert.ToBase64String(record.Signature)}")" alt="Employee signature">
+                                    }
+                                    else
+                                    {
+                                        <span>Signature not uploaded</span>
+                                    }
+                                </div>
+                            </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <div class="d-flex gap-2 flex-wrap me-auto">
+                        <a asp-action="Form31A" asp-route-id="@record.Id" class="btn btn-outline-secondary" data-app-loader="true" data-app-loader-text="Downloading Form 31A..." target="_blank" rel="noopener">Form 31A</a>
+                        <a asp-action="Form30" asp-route-id="@record.Id" class="btn btn-outline-secondary" data-app-loader="true" data-app-loader-text="Downloading Form 30..." target="_blank" rel="noopener">Form 30</a>
+                        <a asp-action="BloodReport" asp-route-id="@record.Id" class="btn btn-outline-secondary" data-app-loader="true" data-app-loader-text="Downloading Blood Report..." target="_blank" rel="noopener">Blood Report</a>
+                        <a asp-action="XRayReport" asp-route-id="@record.Id" class="btn btn-outline-secondary" data-app-loader="true" data-app-loader-text="Downloading X-Ray Report..." target="_blank" rel="noopener">X-Ray Report</a>
+                    </div>
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (canWrite)
+    {
+        <div class="modal fade" id="@editModalId" tabindex="-1" aria-labelledby="@($"{editModalId}Label")" aria-hidden="true">
+            <div class="modal-dialog modal-fullscreen">
+                <div class="modal-content records-modal-content">
+                    <form asp-action="Edit" asp-route-id="@record.Id" method="post" enctype="multipart/form-data" data-app-loader-form="true" data-app-loader-text="Updating patient record...">
+                        <div class="modal-header">
+                            <div>
+                                <h2 class="modal-title h4" id="@($"{editModalId}Label")">Edit @record.EmployeeName</h2>
+                                <p class="text-muted mb-0">Update employee health checkup details</p>
+                            </div>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body">
+                            <div class="container-fluid py-3">
+                                <input type="hidden" name="Id" value="@record.Id">
+                                <input type="hidden" name="CreatedAt" value="@record.CreatedAt.ToString("O")">
+                                @foreach (var section in recordSections)
+                                {
+                                    <div class="card section-card">
+                                        <div class="card-body">
+                                            <h5 class="section-title">@(section.Title)</h5>
+                                            <div class="row g-3">
+                                                @foreach (var field in section.Fields)
+                                                {
+                                                    var property = Property(field);
+                                                    <div class="@FieldColumnClass(section.Title, field)">
+                                                        <label class="form-label" for="@($"{field}{record.Id}")">@Label(field)</label>
+                                                        @InputFor(property, record)
+                                                    </div>
+                                                }
+                                            </div>
+                                        </div>
+                                    </div>
+                                }
+                                <div class="card section-card">
+                                    <div class="card-body">
+                                        <h5 class="section-title">Audit</h5>
+                                        <div class="row g-3">
+                                            @foreach (var field in auditFields)
+                                            {
+                                                var property = Property(field);
+                                                <div class="col-md-3">
+                                                    <label class="form-label">@Label(field)</label>
+                                                    <input class="form-control" value="@FormatValue(property.GetValue(record))" readonly>
+                                                </div>
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="card section-card">
+                                    <div class="card-body">
+                                        <h5 class="section-title">Photo & Signature</h5>
+                                        <div class="row g-3">
+                                    <div class="col-md-6 edit-media-group" data-record-id="@record.Id">
+                                        <label class="form-label">Photo</label>
+                                        <div class="d-flex gap-3 mb-2">
+                                            <div class="form-check">
+                                                <input class="form-check-input edit-photo-mode-radio" type="radio" name="@($"editPhotoMode_{record.Id}")" value="file" checked>
+                                                <label class="form-check-label">Choose File</label>
+                                            </div>
+                                            <div class="form-check">
+                                                <input class="form-check-input edit-photo-mode-radio" type="radio" name="@($"editPhotoMode_{record.Id}")" value="camera">
+                                                <label class="form-check-label">Capture from Camera</label>
+                                            </div>
+                                        </div>
+                                        <div class="record-media-preview mb-2 edit-photo-preview" id="@($"editPhotoPreview{record.Id}")">
+                                            @if (record.Photo is { Length: > 0 })
+                                            {
+                                                <img src="@($"data:{record.PhotoContentType ?? "image/png"};base64,{Convert.ToBase64String(record.Photo)}")" alt="Employee photo">
+                                            }
+                                            else
+                                            {
+                                                <span>Photo not uploaded</span>
+                                            }
+                                        </div>
+                                        <video class="record-media-preview mb-2 d-none edit-camera-preview" id="@($"editCameraPreview{record.Id}")" autoplay playsinline muted></video>
+                                        <canvas class="d-none edit-photo-canvas" id="@($"editPhotoCanvas{record.Id}")"></canvas>
+                                        <input type="hidden" name="capturedPhotoDataUrl" class="edit-captured-photo">
+                                        <div class="edit-photo-file-controls">
+                                            <input type="file" class="form-control mb-2 edit-photo-upload" name="photoUpload" accept="image/*">
+                                        </div>
+                                        <div class="edit-photo-camera-controls d-none">
+                                            <select class="form-select mb-2 edit-camera-select" aria-label="Camera source"></select>
+                                            <div class="camera-action-row">
+                                                <button type="button" class="btn btn-sm btn-outline-primary edit-start-camera">Start Camera</button>
+                                                <button type="button" class="btn btn-sm btn-outline-secondary edit-switch-camera">Switch Camera</button>
+                                                <button type="button" class="btn btn-sm btn-primary edit-capture-photo" disabled>Capture Photo</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label">Signature</label>
+                                        <div class="d-flex gap-3 mb-2">
+                                            <div class="form-check">
+                                                <input class="form-check-input edit-signature-mode-radio" type="radio" name="@($"editSignatureMode_{record.Id}")" value="file" checked>
+                                                <label class="form-check-label">Choose File</label>
+                                            </div>
+                                            <div class="form-check">
+                                                <input class="form-check-input edit-signature-mode-radio" type="radio" name="@($"editSignatureMode_{record.Id}")" value="device">
+                                                <label class="form-check-label">Digital Signature</label>
+                                            </div>
+                                        </div>
+                                        <div class="record-media-preview signature mb-2 edit-signature-preview">
+                                            @if (record.Signature is { Length: > 0 })
+                                            {
+                                                <img src="@($"data:{record.SignatureContentType ?? "image/png"};base64,{Convert.ToBase64String(record.Signature)}")" alt="Employee signature">
+                                            }
+                                            else
+                                            {
+                                                <span class="signature-preview-placeholder">Signature not uploaded</span>
+                                            }
+                                            <canvas class="signature-pad-inline-canvas d-none edit-signature-canvas"></canvas>
+                                        </div>
+                                        <div class="edit-signature-file-controls">
+                                            <input type="file" class="form-control mb-2 edit-signature-upload" name="signatureUpload" accept="image/*">
+                                        </div>
+                                        <div class="edit-signature-device-controls d-none">
+                                            <select class="form-select mb-2 edit-signature-device-select" aria-label="Signature device"></select>
+                                            <div class="signature-device-grid mb-2">
+                                                <button type="button" class="btn btn-sm btn-outline-primary edit-start-signature-device">Start Device</button>
+                                                <button type="button" class="btn btn-sm btn-outline-secondary edit-clear-signature-pad">Clear</button>
+                                                <button type="button" class="btn btn-sm btn-primary edit-capture-signature-device" disabled>Capture</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="submit" class="btn btn-success">Update</button>
+                            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    }
+}
+
+<div class="modal fade" id="editSimpleMasterModal" tabindex="-1" aria-labelledby="editSimpleMasterModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="editSimpleMasterModalLabel">Select Value</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label" for="editSimpleMasterSearchText">Search</label>
+                    <input class="form-control" id="editSimpleMasterSearchText" autocomplete="off" placeholder="Type at least 1 character">
+                </div>
+                <div class="list-group" id="editSimpleMasterResults">
+                    <div class="text-muted text-center py-4">Search or browse records.</div>
+                </div>
+                <div class="d-flex justify-content-between align-items-center mt-3">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="editSimpleMasterPrev">Previous</button>
+                    <span class="small text-muted" id="editSimpleMasterPageInfo">Page 1 of 1</span>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="editSimpleMasterNext">Next</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="editEmployeeMasterModal" tabindex="-1" aria-labelledby="editEmployeeMasterModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="editEmployeeMasterModalLabel">Select Employee</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label" for="editEmployeeMasterSearchText">Search Employee</label>
+                    <input class="form-control" id="editEmployeeMasterSearchText" autocomplete="off" placeholder="Type at least 1 character">
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Mobile</th>
+                            <th>Father/Husband</th>
+                            <th>Distinguishing No.</th>
+                            <th>Job</th>
+                            <th>Department</th>
+                            <th></th>
+                        </tr>
+                        </thead>
+                        <tbody id="editEmployeeMasterResults">
+                        <tr>
+                            <td colspan="7" class="text-muted text-center py-4">Search or browse records.</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="d-flex justify-content-between align-items-center mt-3">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="editEmployeeMasterPrev">Previous</button>
+                    <span class="small text-muted" id="editEmployeeMasterPageInfo">Page 1 of 1</span>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="editEmployeeMasterNext">Next</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (() => {
+            const editSimpleMasterModalElement = document.getElementById("editSimpleMasterModal");
+            const editSimpleMasterModalTitle = document.getElementById("editSimpleMasterModalLabel");
+            const editSimpleMasterSearchText = document.getElementById("editSimpleMasterSearchText");
+            const editSimpleMasterResults = document.getElementById("editSimpleMasterResults");
+            const editSimpleMasterPrev = document.getElementById("editSimpleMasterPrev");
+            const editSimpleMasterNext = document.getElementById("editSimpleMasterNext");
+            const editSimpleMasterPageInfo = document.getElementById("editSimpleMasterPageInfo");
+            const editSimpleMasterModal = editSimpleMasterModalElement
+                ? bootstrap.Modal.getOrCreateInstance(editSimpleMasterModalElement)
+                : null;
+            const editEmployeeMasterModalElement = document.getElementById("editEmployeeMasterModal");
+            const editEmployeeMasterSearchText = document.getElementById("editEmployeeMasterSearchText");
+            const editEmployeeMasterResults = document.getElementById("editEmployeeMasterResults");
+            const editEmployeeMasterPrev = document.getElementById("editEmployeeMasterPrev");
+            const editEmployeeMasterNext = document.getElementById("editEmployeeMasterNext");
+            const editEmployeeMasterPageInfo = document.getElementById("editEmployeeMasterPageInfo");
+            const editEmployeeMasterModal = editEmployeeMasterModalElement
+                ? bootstrap.Modal.getOrCreateInstance(editEmployeeMasterModalElement)
+                : null;
+            let activeSimpleMasterInput;
+            let activeEmployeeMasterInput;
+            let simpleMasterSearchTimeout;
+            let employeeMasterSearchTimeout;
+            let isApplyingMasterValue = false;
+            let editSimpleMasterPage = 1;
+            let editSimpleMasterTotal = 0;
+            let editEmployeeMasterPage = 1;
+            let editEmployeeMasterTotal = 0;
+            let selectedSimpleRowIndex = -1;
+            let selectedEmployeeRowIndex = -1;
+
+            const setImagePreview = (container, file) => {
+                if (!file) {
+                    return;
+                }
+
+                const reader = new FileReader();
+                reader.onload = () => {
+                    container.innerHTML = `<img src="${reader.result}" alt="">`;
+                };
+                reader.readAsDataURL(file);
+            };
+
+            const loadCameras = async (select) => {
+                if (!navigator.mediaDevices?.enumerateDevices) {
+                    select.innerHTML = `<option>No camera available</option>`;
+                    return [];
+                }
+
+                const devices = await navigator.mediaDevices.enumerateDevices();
+                const cameras = devices.filter(device => device.kind === "videoinput");
+                select.innerHTML = cameras.length
+                    ? cameras.map((camera, index) => `<option value="${camera.deviceId}">${camera.label || `Camera ${index + 1}`}</option>`).join("")
+                    : `<option>No camera available</option>`;
+                return cameras;
+            };
+
+            const loadSignatureDevices = async (select) => {
+                if (!select) {
+                    return;
+                }
+
+                const options = [`<option value="manual">Manual Signature Pad</option>`];
+                if (!("hid" in navigator)) {
+                    options.push(`<option value="unsupported">Browser does not support signature devices</option>`);
+                    select.innerHTML = options.join("");
+                    return;
+                }
+
+                try {
+                    const devices = await navigator.hid.getDevices();
+                    devices.forEach((device, index) => {
+                        const name = device.productName || `Signature Device ${index + 1}`;
+                        options.push(`<option value="hid:${index}">${name}</option>`);
+                    });
+                    options.push(`<option value="pair_new">Pair New Device...</option>`);
+                } catch {
+                    options.push(`<option value="error">Unable to read signature devices</option>`);
+                }
+
+                const selectedBefore = select.value;
+                select.innerHTML = options.join("");
+                if (selectedBefore && options.some(option => option.includes(`value="${selectedBefore}"`))) {
+                    select.value = selectedBefore;
+                }
+            };
+
+            const setFormValue = (form, name, value) => {
+                const input = form?.querySelector(`[name='${name}']`);
+                if (input && value !== null && value !== undefined) {
+                    input.value = value;
+                    input.dispatchEvent(new Event("change", { bubbles: true }));
+                    input.dispatchEvent(new Event("input", { bubbles: true }));
+                }
+            };
+
+            const normalizeGender = (value) => {
+                const normalized = String(value || "").toLowerCase();
+                if (normalized === "male") return "Male";
+                if (normalized === "female") return "Female";
+                if (normalized === "other") return "Other";
+                return value || "";
+            };
+
+            const normalizeBloodGroup = (value) => {
+                return String(value || "")
+                    .toUpperCase()
+                    .replace(/\s+/g, "")
+                    .replace("+VE", "+")
+                    .replace("-VE", "-");
+            };
+
+            const highlightSimpleRow = () => {
+                editSimpleMasterResults.querySelectorAll(".list-group-item").forEach((row, index) => {
+                    row.classList.toggle("active", index === selectedSimpleRowIndex);
+                });
+            };
+
+            const renderSimpleMasterResults = (payload) => {
+                const values = payload.items || [];
+                editSimpleMasterTotal = payload.total || 0;
+                const totalPages = Math.max(Math.ceil(editSimpleMasterTotal / 10), 1);
+                editSimpleMasterPageInfo.textContent = `Page ${editSimpleMasterPage} of ${totalPages}`;
+                editSimpleMasterPrev.disabled = editSimpleMasterPage <= 1;
+                editSimpleMasterNext.disabled = editSimpleMasterPage >= totalPages;
+                selectedSimpleRowIndex = values.length ? 0 : -1;
+
+                if (!values.length) {
+                    editSimpleMasterResults.innerHTML = `<div class="text-muted text-center py-4">No matching records found. New values will be saved automatically.</div>`;
+                    return;
+                }
+
+                editSimpleMasterResults.innerHTML = "";
+                values.forEach((value) => {
+                    const button = document.createElement("button");
+                    button.type = "button";
+                    button.className = "list-group-item list-group-item-action";
+                    button.textContent = value;
+                    button.addEventListener("click", () => {
+                        if (!activeSimpleMasterInput) {
+                            return;
+                        }
+
+                        isApplyingMasterValue = true;
+                        activeSimpleMasterInput.value = value;
+                        activeSimpleMasterInput.dispatchEvent(new Event("change", { bubbles: true }));
+                        editSimpleMasterModal?.hide();
+                        window.setTimeout(() => {
+                            isApplyingMasterValue = false;
+                        }, 0);
+                    });
+                    editSimpleMasterResults.appendChild(button);
+                });
+                highlightSimpleRow();
+            };
+
+            const searchSimpleMaster = async () => {
+                const input = activeSimpleMasterInput;
+                const term = editSimpleMasterSearchText?.value.trim() || "";
+                if (!editSimpleMasterModal || !input) {
+                    return;
+                }
+
+                editSimpleMasterModalTitle.textContent = `Select ${input.dataset.masterLabel || "Value"}`;
+                editSimpleMasterResults.innerHTML = `<div class="text-muted text-center py-4">Searching...</div>`;
+
+                const response = await fetch(`@Url.Action("SearchSimpleMaster", "Records")?type=${encodeURIComponent(input.dataset.masterType)}&term=${encodeURIComponent(term)}&page=${editSimpleMasterPage}`, {
+                    headers: { "Accept": "application/json" }
+                });
+                renderSimpleMasterResults(await response.json());
+            };
+
+            const applyEmployeeMasterRecord = (record) => {
+                const form = activeEmployeeMasterInput?.closest("form");
+                if (!form) {
+                    return;
+                }
+
+                isApplyingMasterValue = true;
+                setFormValue(form, "EmployeeName", record.patientName);
+                setFormValue(form, "Mobile", record.phoneNumber);
+                setFormValue(form, "EmployeeDistinguishingNo", record.employeeDistinguishingNo);
+                setFormValue(form, "EmpCode", record.ecd);
+                setFormValue(form, "AadhaarNo", record.aadhar);
+                setFormValue(form, "FactoryName", "IFFCO");
+                setFormValue(form, "ContractorName", record.contractorName);
+                setFormValue(form, "Sex", normalizeGender(record.gender));
+                setFormValue(form, "FatherHusbandName", record.fatherOrHusbandName);
+                setFormValue(form, "Address", record.address);
+                setFormValue(form, "DateOfBirth", record.dateOfBirth);
+                setFormValue(form, "Age", record.age);
+                setFormValue(form, "IdentificationMark", record.identificationMark);
+                setFormValue(form, "NatureOfJob", record.natureOfJob);
+                setFormValue(form, "Department", record.department);
+                setFormValue(form, "YearOfEmployment", record.yearOfEmployment);
+                setFormValue(form, "EmploymentYears", record.yearsOfEmployment);
+                setFormValue(form, "Health", record.health);
+                setFormValue(form, "HeightCM", record.heightCm);
+                setFormValue(form, "WeightKG", record.weightKg);
+                setFormValue(form, "BMI", record.bmi);
+                setFormValue(form, "BloodGroup", normalizeBloodGroup(record.bloodGroup));
+                setFormValue(form, "RBS", record.rbs);
+                setFormValue(form, "HB", record.hb);
+                editEmployeeMasterModal?.hide();
+                window.setTimeout(() => {
+                    isApplyingMasterValue = false;
+                }, 0);
+            };
+
+            const highlightEmployeeRow = () => {
+                editEmployeeMasterResults.querySelectorAll("tr[data-selectable='true']").forEach((row, index) => {
+                    row.classList.toggle("table-primary", index === selectedEmployeeRowIndex);
+                });
+            };
+
+            const renderEmployeeMasterResults = (payload) => {
+                const records = payload.items || [];
+                editEmployeeMasterTotal = payload.total || 0;
+                const totalPages = Math.max(Math.ceil(editEmployeeMasterTotal / 10), 1);
+                editEmployeeMasterPageInfo.textContent = `Page ${editEmployeeMasterPage} of ${totalPages}`;
+                editEmployeeMasterPrev.disabled = editEmployeeMasterPage <= 1;
+                editEmployeeMasterNext.disabled = editEmployeeMasterPage >= totalPages;
+                selectedEmployeeRowIndex = records.length ? 0 : -1;
+
+                if (!records.length) {
+                    editEmployeeMasterResults.innerHTML = `<tr><td colspan="7" class="text-muted text-center py-4">No matching employees found.</td></tr>`;
+                    return;
+                }
+
+                editEmployeeMasterResults.innerHTML = "";
+                records.forEach((record) => {
+                    const row = document.createElement("tr");
+                    row.dataset.selectable = "true";
+                    row.innerHTML = `
+                        <td class="fw-semibold"></td>
+                        <td></td>
+                        <td></td>
+                        <td></td>
+                        <td></td>
+                        <td></td>
+                        <td class="text-end"><button type="button" class="btn btn-sm btn-primary">Select</button></td>
+                    `;
+                    row.children[0].textContent = record.patientName || "";
+                    row.children[1].textContent = record.phoneNumber || "";
+                    row.children[2].textContent = record.fatherOrHusbandName || "";
+                    row.children[3].textContent = record.employeeDistinguishingNo || "";
+                    row.children[4].textContent = record.natureOfJob || "";
+                    row.children[5].textContent = record.department || "";
+                    row.querySelector("button").addEventListener("click", () => applyEmployeeMasterRecord(record));
+                    row.addEventListener("dblclick", () => applyEmployeeMasterRecord(record));
+                    editEmployeeMasterResults.appendChild(row);
+                });
+                highlightEmployeeRow();
+            };
+
+            const searchEmployeeMaster = async () => {
+                const term = editEmployeeMasterSearchText?.value.trim() || "";
+                if (!editEmployeeMasterModal) {
+                    return;
+                }
+
+                editEmployeeMasterResults.innerHTML = `<tr><td colspan="7" class="text-muted text-center py-4">Searching...</td></tr>`;
+                const response = await fetch(`@Url.Action("SearchEmployeeMaster", "Records")?term=${encodeURIComponent(term)}&page=${editEmployeeMasterPage}`, {
+                    headers: { "Accept": "application/json" }
+                });
+                renderEmployeeMasterResults(await response.json());
+            };
+
+            const openSimpleMasterModal = (input) => {
+                activeSimpleMasterInput = input;
+                editSimpleMasterPage = 1;
+                editSimpleMasterModalTitle.textContent = `Select ${input.dataset.masterLabel || "Value"}`;
+                editSimpleMasterSearchText.value = input.value.trim();
+                editSimpleMasterModal?.show();
+                window.setTimeout(() => {
+                    editSimpleMasterSearchText?.focus();
+                    editSimpleMasterSearchText?.select();
+                    searchSimpleMaster();
+                }, 150);
+            };
+
+            const openEmployeeMasterModal = (input) => {
+                activeEmployeeMasterInput = input;
+                editEmployeeMasterPage = 1;
+                editEmployeeMasterSearchText.value = input.value.trim();
+                editEmployeeMasterModal?.show();
+                window.setTimeout(() => {
+                    editEmployeeMasterSearchText?.focus();
+                    editEmployeeMasterSearchText?.select();
+                    searchEmployeeMaster();
+                }, 150);
+            };
+
+            document.querySelectorAll(".edit-simple-master-input").forEach((input) => {
+                input.addEventListener("keydown", (event) => {
+                    if (!event.ctrlKey || event.key !== "ArrowDown") {
+                        return;
+                    }
+
+                    event.preventDefault();
+                    openSimpleMasterModal(input);
+                });
+            });
+
+            editSimpleMasterSearchText?.addEventListener("input", () => {
+                    window.clearTimeout(simpleMasterSearchTimeout);
+                    simpleMasterSearchTimeout = window.setTimeout(() => {
+                        editSimpleMasterPage = 1;
+                        searchSimpleMaster();
+                    }, 250);
+            });
+
+            const handleSimpleMasterNavigation = (event) => {
+                const rows = [...editSimpleMasterResults.querySelectorAll(".list-group-item")];
+                if (!rows.length) return;
+                if (event.key === "ArrowDown") {
+                    event.preventDefault();
+                    selectedSimpleRowIndex = Math.min(selectedSimpleRowIndex + 1, rows.length - 1);
+                    highlightSimpleRow();
+                } else if (event.key === "ArrowUp") {
+                    event.preventDefault();
+                    selectedSimpleRowIndex = Math.max(selectedSimpleRowIndex - 1, 0);
+                    highlightSimpleRow();
+                } else if (event.key === "Enter") {
+                    event.preventDefault();
+                    rows[selectedSimpleRowIndex]?.click();
+                }
+            };
+
+            editSimpleMasterSearchText?.addEventListener("keydown", handleSimpleMasterNavigation);
+
+            editSimpleMasterModalElement?.addEventListener("keydown", (event) => {
+                if (event.target === editSimpleMasterSearchText) {
+                    return;
+                }
+
+                handleSimpleMasterNavigation(event);
+            });
+
+            editSimpleMasterPrev?.addEventListener("click", () => {
+                if (editSimpleMasterPage > 1) {
+                    editSimpleMasterPage--;
+                    searchSimpleMaster();
+                }
+            });
+
+            editSimpleMasterNext?.addEventListener("click", () => {
+                if (editSimpleMasterPage * 10 < editSimpleMasterTotal) {
+                    editSimpleMasterPage++;
+                    searchSimpleMaster();
+                }
+            });
+
+            document.querySelectorAll(".edit-employee-master-input").forEach((input) => {
+                input.addEventListener("keydown", (event) => {
+                    if (!event.ctrlKey || event.key !== "ArrowDown") {
+                        return;
+                    }
+
+                    event.preventDefault();
+                    openEmployeeMasterModal(input);
+                });
+            });
+
+            editEmployeeMasterSearchText?.addEventListener("input", () => {
+                    window.clearTimeout(employeeMasterSearchTimeout);
+                    employeeMasterSearchTimeout = window.setTimeout(() => {
+                        editEmployeeMasterPage = 1;
+                        searchEmployeeMaster();
+                    }, 250);
+            });
+
+            const handleEmployeeMasterNavigation = (event) => {
+                const rows = [...editEmployeeMasterResults.querySelectorAll("tr[data-selectable='true']")];
+                if (!rows.length) return;
+                if (event.key === "ArrowDown") {
+                    event.preventDefault();
+                    selectedEmployeeRowIndex = Math.min(selectedEmployeeRowIndex + 1, rows.length - 1);
+                    highlightEmployeeRow();
+                } else if (event.key === "ArrowUp") {
+                    event.preventDefault();
+                    selectedEmployeeRowIndex = Math.max(selectedEmployeeRowIndex - 1, 0);
+                    highlightEmployeeRow();
+                } else if (event.key === "Enter") {
+                    event.preventDefault();
+                    rows[selectedEmployeeRowIndex]?.querySelector("button")?.click();
+                }
+            };
+
+            editEmployeeMasterSearchText?.addEventListener("keydown", handleEmployeeMasterNavigation);
+
+            editEmployeeMasterModalElement?.addEventListener("keydown", (event) => {
+                if (event.target === editEmployeeMasterSearchText) {
+                    return;
+                }
+
+                handleEmployeeMasterNavigation(event);
+            });
+
+            editEmployeeMasterPrev?.addEventListener("click", () => {
+                if (editEmployeeMasterPage > 1) {
+                    editEmployeeMasterPage--;
+                    searchEmployeeMaster();
+                }
+            });
+
+            editEmployeeMasterNext?.addEventListener("click", () => {
+                if (editEmployeeMasterPage * 10 < editEmployeeMasterTotal) {
+                    editEmployeeMasterPage++;
+                    searchEmployeeMaster();
+                }
+            });
+
+            document.querySelectorAll(".edit-master-open-button").forEach((button) => {
+                button.addEventListener("click", () => {
+                    const input = document.getElementById(button.dataset.targetInputId);
+                    if (!input) return;
+                    if (input.classList.contains("edit-employee-master-input")) {
+                        openEmployeeMasterModal(input);
+                    } else {
+                        openSimpleMasterModal(input);
+                    }
+                });
+            });
+
+            document.querySelectorAll(".edit-media-group").forEach((group) => {
+                const photoUpload = group.querySelector(".edit-photo-upload");
+                const signatureUpload = group.parentElement.querySelector(".edit-signature-upload");
+                const photoPreview = group.querySelector(".edit-photo-preview");
+                const signaturePreview = group.parentElement.querySelector(".edit-signature-preview");
+                const photoModeRadios = group.querySelectorAll(".edit-photo-mode-radio");
+                const photoFileControls = group.querySelector(".edit-photo-file-controls");
+                const photoCameraControls = group.querySelector(".edit-photo-camera-controls");
+                const signatureModeRadios = group.parentElement.querySelectorAll(".edit-signature-mode-radio");
+                const signatureFileControls = group.parentElement.querySelector(".edit-signature-file-controls");
+                const signatureDeviceControls = group.parentElement.querySelector(".edit-signature-device-controls");
+                const signatureCanvas = group.parentElement.querySelector(".edit-signature-canvas");
+                const signatureDeviceSelect = group.parentElement.querySelector(".edit-signature-device-select");
+                const startSignatureDeviceButton = group.parentElement.querySelector(".edit-start-signature-device");
+                const clearSignaturePadButton = group.parentElement.querySelector(".edit-clear-signature-pad");
+                const captureSignatureDeviceButton = group.parentElement.querySelector(".edit-capture-signature-device");
+                const cameraPreview = group.querySelector(".edit-camera-preview");
+                const cameraSelect = group.querySelector(".edit-camera-select");
+                const startCameraButton = group.querySelector(".edit-start-camera");
+                const switchCameraButton = group.querySelector(".edit-switch-camera");
+                const capturePhotoButton = group.querySelector(".edit-capture-photo");
+                const capturedPhoto = group.querySelector(".edit-captured-photo");
+                const canvas = group.querySelector(".edit-photo-canvas");
+                let activeStream;
+                let preferredFacingMode = "environment";
+                let signaturePadContext;
+                let signaturePadDrawing = false;
+                let signaturePadHasInk = false;
+                let signatureHidDevices = [];
+                let signatureGlobalCaptureEnabled = false;
+
+                const stopCamera = () => {
+                    activeStream?.getTracks().forEach(track => track.stop());
+                    activeStream = null;
+                };
+
+                const applyPhotoMode = (mode) => {
+                    const isCameraMode = mode === "camera";
+                    photoFileControls?.classList.toggle("d-none", isCameraMode);
+                    photoCameraControls?.classList.toggle("d-none", !isCameraMode);
+                    if (!isCameraMode) {
+                        stopCamera();
+                        cameraPreview.classList.add("d-none");
+                        photoPreview.classList.remove("d-none");
+                    }
+                };
+
+                const applySignatureMode = (mode) => {
+                    const isDeviceMode = mode === "device";
+                    signatureFileControls?.classList.toggle("d-none", isDeviceMode);
+                    signatureDeviceControls?.classList.toggle("d-none", !isDeviceMode);
+                    if (!isDeviceMode) {
+                        signatureCanvas?.classList.add("d-none");
+                        signatureGlobalCaptureEnabled = false;
+                        signaturePadDrawing = false;
+                        document.body.classList.remove("signature-capture-active");
+                    }
+                };
+
+                const isSignatureDeviceModeActive = () => {
+                    return !!signatureCanvas
+                        && !signatureCanvas.classList.contains("d-none")
+                        && !!signatureDeviceControls
+                        && !signatureDeviceControls.classList.contains("d-none");
+                };
+
+                const clearSignaturePreviewImage = () => {
+                    signaturePreview?.querySelector("img")?.remove();
+                };
+
+                const ensureSignaturePlaceholder = () => {
+                    if (!signaturePreview) {
+                        return null;
+                    }
+
+                    let placeholder = signaturePreview.querySelector(".signature-preview-placeholder");
+                    if (!placeholder) {
+                        placeholder = document.createElement("span");
+                        placeholder.className = "signature-preview-placeholder";
+                        placeholder.textContent = "Signature not uploaded";
+                        signaturePreview.appendChild(placeholder);
+                    }
+
+                    return placeholder;
+                };
+
+                const hideSignaturePlaceholder = () => {
+                    const placeholder = signaturePreview?.querySelector(".signature-preview-placeholder");
+                    placeholder?.classList.add("d-none");
+                };
+
+                const showSignaturePlaceholder = (text) => {
+                    const placeholder = ensureSignaturePlaceholder();
+                    if (!placeholder) {
+                        return;
+                    }
+
+                    placeholder.textContent = text;
+                    placeholder.classList.remove("d-none");
+                };
+
+                const showSignatureImage = (src, altText) => {
+                    if (!signaturePreview) {
+                        return;
+                    }
+
+                    clearSignaturePreviewImage();
+                    hideSignaturePlaceholder();
+                    signatureCanvas?.classList.add("d-none");
+                    const image = document.createElement("img");
+                    image.src = src;
+                    image.alt = altText;
+                    signaturePreview.appendChild(image);
+                };
+
+                const resizeSignaturePad = () => {
+                    if (!signatureCanvas || !signaturePreview) {
+                        return;
+                    }
+
+                    signatureCanvas.width = Math.max(Math.floor(signaturePreview.clientWidth), 240);
+                    signatureCanvas.height = Math.max(Math.floor(signaturePreview.clientHeight), 110);
+                    signaturePadContext = signatureCanvas.getContext("2d");
+                    signaturePadContext.lineWidth = 2.2;
+                    signaturePadContext.lineCap = "round";
+                    signaturePadContext.lineJoin = "round";
+                    signaturePadContext.strokeStyle = "#0b1f8f";
+                };
+
+                const clampSignaturePoint = (value, max) => {
+                    return Math.min(Math.max(value, 0), Math.max(max - 1, 0));
+                };
+
+                const signaturePointFromViewport = (event) => {
+                    if (!signatureCanvas) {
+                        return { x: 0, y: 0 };
+                    }
+
+                    const viewportWidth = Math.max(window.innerWidth, 1);
+                    const viewportHeight = Math.max(window.innerHeight, 1);
+                    return {
+                        x: clampSignaturePoint((event.clientX / viewportWidth) * signatureCanvas.width, signatureCanvas.width),
+                        y: clampSignaturePoint((event.clientY / viewportHeight) * signatureCanvas.height, signatureCanvas.height)
+                    };
+                };
+
+                const clearSignaturePad = () => {
+                    if (!signatureCanvas) {
+                        return;
+                    }
+
+                    if (!signaturePadContext) {
+                        resizeSignaturePad();
+                    }
+
+                    signaturePadContext.clearRect(0, 0, signatureCanvas.width, signatureCanvas.height);
+                    signaturePadHasInk = false;
+                    if (captureSignatureDeviceButton) {
+                        captureSignatureDeviceButton.disabled = true;
+                    }
+                };
+
+                const signaturePoint = (event) => {
+                    const rect = signatureCanvas.getBoundingClientRect();
+                    return {
+                        x: (event.clientX - rect.left) * (signatureCanvas.width / rect.width),
+                        y: (event.clientY - rect.top) * (signatureCanvas.height / rect.height)
+                    };
+                };
+
+                const startSignatureStroke = (event) => {
+                    if (!signaturePadContext || signatureCanvas.classList.contains("d-none")) {
+                        return;
+                    }
+
+                    signatureCanvas.setPointerCapture(event.pointerId);
+                    signaturePadDrawing = true;
+                    const point = signaturePoint(event);
+                    signaturePadContext.beginPath();
+                    signaturePadContext.moveTo(point.x, point.y);
+                    event.stopPropagation();
+                    event.preventDefault();
+                };
+
+                const drawSignatureStroke = (event) => {
+                    if (!signaturePadDrawing) {
+                        return;
+                    }
+
+                    const point = signaturePoint(event);
+                    signaturePadContext.lineTo(point.x, point.y);
+                    signaturePadContext.stroke();
+                    signaturePadHasInk = true;
+                    if (captureSignatureDeviceButton) {
+                        captureSignatureDeviceButton.disabled = false;
+                    }
+                    event.stopPropagation();
+                    event.preventDefault();
+                };
+
+                const stopSignatureStroke = (event) => {
+                    signaturePadDrawing = false;
+                    if (event?.pointerId !== undefined && signatureCanvas?.hasPointerCapture(event.pointerId)) {
+                        signatureCanvas.releasePointerCapture(event.pointerId);
+                    }
+                    event?.stopPropagation?.();
+                    event?.preventDefault?.();
+                };
+
+                const showSignaturePad = () => {
+                    if (!signatureCanvas) {
+                        return;
+                    }
+
+                    signatureUpload.value = "";
+                    clearSignaturePreviewImage();
+                    hideSignaturePlaceholder();
+                    signatureCanvas.classList.remove("d-none");
+                    resizeSignaturePad();
+                    clearSignaturePad();
+                };
+
+                const startSignatureGlobalCapture = () => {
+                    signatureGlobalCaptureEnabled = true;
+                    signaturePadDrawing = false;
+                    document.body.classList.add("signature-capture-active");
+                };
+
+                photoUpload?.addEventListener("change", () => {
+                    capturedPhoto.value = "";
+                    stopCamera();
+                    cameraPreview.classList.add("d-none");
+                    photoPreview.classList.remove("d-none");
+                    setImagePreview(photoPreview, photoUpload.files[0]);
+                });
+
+                signatureUpload?.addEventListener("change", () => {
+                    signatureGlobalCaptureEnabled = false;
+                    document.body.classList.remove("signature-capture-active");
+                    const file = signatureUpload.files[0];
+                    if (!file) {
+                        signatureCanvas?.classList.add("d-none");
+                        showSignaturePlaceholder("Signature not uploaded");
+                        return;
+                    }
+
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                        showSignatureImage(String(reader.result), "Uploaded employee signature");
+                    };
+                    reader.readAsDataURL(file);
+                });
+
+                startCameraButton?.addEventListener("click", async () => {
+                    stopCamera();
+                    const deviceId = cameraSelect.value;
+                    activeStream = await navigator.mediaDevices.getUserMedia({
+                        video: deviceId ? { deviceId: { exact: deviceId } } : { facingMode: preferredFacingMode }
+                    });
+                    cameraPreview.srcObject = activeStream;
+                    cameraPreview.classList.remove("d-none");
+                    photoPreview.classList.add("d-none");
+                    capturePhotoButton.disabled = false;
+                });
+
+                switchCameraButton?.addEventListener("click", () => {
+                    preferredFacingMode = preferredFacingMode === "environment" ? "user" : "environment";
+                    cameraSelect.value = "";
+                    startCameraButton?.click();
+                });
+
+                capturePhotoButton?.addEventListener("click", () => {
+                    canvas.width = cameraPreview.videoWidth;
+                    canvas.height = cameraPreview.videoHeight;
+                    canvas.getContext("2d").drawImage(cameraPreview, 0, 0);
+                    capturedPhoto.value = canvas.toDataURL("image/png");
+                    photoUpload.value = "";
+                    photoPreview.innerHTML = `<img src="${capturedPhoto.value}" alt="Captured employee photo">`;
+                    photoPreview.classList.remove("d-none");
+                    cameraPreview.classList.add("d-none");
+                    stopCamera();
+                });
+
+                cameraSelect?.addEventListener("change", () => {
+                    capturePhotoButton.disabled = true;
+                });
+
+                startSignatureDeviceButton?.addEventListener("click", async () => {
+                    if ("hid" in navigator) {
+                        try {
+                            const selectedValue = signatureDeviceSelect?.value;
+                            const shouldPairNew =
+                                selectedValue === "pair_new" || (selectedValue === "manual" && signatureHidDevices.length === 0);
+                            if (shouldPairNew) {
+                                const requested = await navigator.hid.requestDevice({ filters: [] });
+                                if (requested.length > 0) {
+                                    await loadSignatureDevices(signatureDeviceSelect);
+                                    signatureHidDevices = await navigator.hid.getDevices();
+                                }
+                            }
+                        } catch {
+                            // User canceled signature device picker.
+                        }
+                    }
+
+                    showSignaturePad();
+                    startSignatureGlobalCapture();
+                });
+
+                clearSignaturePadButton?.addEventListener("click", () => {
+                    if (!signatureCanvas || signatureCanvas.classList.contains("d-none")) {
+                        showSignaturePad();
+                        return;
+                    }
+
+                    clearSignaturePad();
+                });
+
+                captureSignatureDeviceButton?.addEventListener("click", () => {
+                    if (!signatureCanvas || !signaturePadHasInk) {
+                        return;
+                    }
+
+                    const dataUrl = signatureCanvas.toDataURL("image/png");
+                    showSignatureImage(dataUrl, "Captured employee signature");
+                    signatureCanvas.toBlob((blob) => {
+                        if (!blob) {
+                            return;
+                        }
+
+                        const file = new File([blob], "signature-device-capture.png", { type: "image/png" });
+                        const transfer = new DataTransfer();
+                        transfer.items.add(file);
+                        signatureUpload.files = transfer.files;
+                    }, "image/png");
+                    signatureGlobalCaptureEnabled = false;
+                    document.body.classList.remove("signature-capture-active");
+                });
+
+                signatureCanvas?.addEventListener("pointerdown", startSignatureStroke);
+                signatureCanvas?.addEventListener("pointermove", drawSignatureStroke);
+                signatureCanvas?.addEventListener("pointerup", stopSignatureStroke);
+                signatureCanvas?.addEventListener("pointerleave", stopSignatureStroke);
+                signatureCanvas?.addEventListener("pointercancel", stopSignatureStroke);
+                signatureCanvas?.addEventListener("contextmenu", (event) => event.preventDefault());
+
+                document.addEventListener("pointerdown", (event) => {
+                    if (!signatureGlobalCaptureEnabled || !isSignatureDeviceModeActive()) {
+                        return;
+                    }
+                    if (event.target?.closest?.(".edit-signature-device-controls")) {
+                        return;
+                    }
+                    if ((event.buttons & 1) !== 1) {
+                        return;
+                    }
+
+                    if (!signaturePadContext) {
+                        resizeSignaturePad();
+                    }
+                    const point = signaturePointFromViewport(event);
+                    signaturePadContext.beginPath();
+                    signaturePadContext.moveTo(point.x, point.y);
+                    signaturePadDrawing = true;
+                    event.preventDefault();
+                    event.stopPropagation();
+                }, true);
+
+                document.addEventListener("pointermove", (event) => {
+                    if (!signatureGlobalCaptureEnabled || !isSignatureDeviceModeActive()) {
+                        return;
+                    }
+                    if ((event.buttons & 1) !== 1) {
+                        signaturePadDrawing = false;
+                        return;
+                    }
+                    if (event.target?.closest?.(".edit-signature-device-controls")) {
+                        return;
+                    }
+
+                    if (!signaturePadContext) {
+                        resizeSignaturePad();
+                    }
+                    const point = signaturePointFromViewport(event);
+                    if (!signaturePadDrawing) {
+                        signaturePadContext.beginPath();
+                        signaturePadContext.moveTo(point.x, point.y);
+                        signaturePadDrawing = true;
+                    } else {
+                        signaturePadContext.lineTo(point.x, point.y);
+                        signaturePadContext.stroke();
+                        signaturePadHasInk = true;
+                        if (captureSignatureDeviceButton) {
+                            captureSignatureDeviceButton.disabled = false;
+                        }
+                    }
+                    event.preventDefault();
+                    event.stopPropagation();
+                }, true);
+
+                document.addEventListener("pointerup", (event) => {
+                    if (!signatureGlobalCaptureEnabled) {
+                        return;
+                    }
+
+                    signaturePadDrawing = false;
+                    if (isSignatureDeviceModeActive()) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                    }
+                }, true);
+
+                photoModeRadios.forEach((radio) => {
+                    radio.addEventListener("change", () => applyPhotoMode(radio.value));
+                });
+
+                signatureModeRadios.forEach((radio) => {
+                    radio.addEventListener("change", () => applySignatureMode(radio.value));
+                });
+
+                loadCameras(cameraSelect).then(cameras => {
+                    startCameraButton.disabled = cameras.length === 0;
+                });
+                loadSignatureDevices(signatureDeviceSelect).then(async () => {
+                    if ("hid" in navigator) {
+                        try {
+                            signatureHidDevices = await navigator.hid.getDevices();
+                        } catch {
+                            signatureHidDevices = [];
+                        }
+                    }
+                });
+                applyPhotoMode(group.querySelector(".edit-photo-mode-radio:checked")?.value || "file");
+                applySignatureMode(group.parentElement.querySelector(".edit-signature-mode-radio:checked")?.value || "file");
+            });
+        })();
+    </script>
+}
+
+@functions {
+    private static PropertyInfo Property(string name)
+    {
+        return typeof(EmployeeHealthCheckup).GetProperty(name)!;
+    }
+
+    private static string Label(string name)
+    {
+        var customLabel = name switch
+        {
+            nameof(EmployeeHealthCheckup.PulseRatePerMin) => "Pulse Rate / Min",
+            nameof(EmployeeHealthCheckup.BPSystolicMMHG) => "BP SYSTOLIC mmHg",
+            nameof(EmployeeHealthCheckup.BPDiastolicMMHG) => "DIASTOLIC mmHg",
+            nameof(EmployeeHealthCheckup.ECG) => "E.C.G.",
+            nameof(EmployeeHealthCheckup.CardiovascularRemark) => "Remark if any",
+            _ => null
+        };
+        if (customLabel is not null)
+        {
+            return customLabel;
+        }
+
+        return string.Concat(name.Select((character, index) =>
+            index > 0 && char.IsUpper(character) && !char.IsUpper(name[index - 1])
+                ? $" {character}"
+                : character.ToString()));
+    }
+
+    private static string FieldColumnClass(string sectionTitle, string field)
+    {
+        if (field == "Address" || field == "FurtherInvestigationRecommendation")
+        {
+            return "col-12";
+        }
+
+        return sectionTitle == "Cardiovascular System"
+            ? "col-md-6"
+            : "col-md-4";
+    }
+
+    private static string FormatValue(object? value)
+    {
+        return value switch
+        {
+            null => string.Empty,
+            DateTime dateTime => dateTime.ToLocalTime().ToString("dd MMM yyyy hh:mm:ss tt"),
+            DateOnly dateOnly => dateOnly.ToString("yyyy-MM-dd"),
+            decimal number => number.ToString("0.##"),
+            string text => text.ToUpperInvariant(),
+            _ => value.ToString() ?? string.Empty
+        };
+    }
+
+    private static IHtmlContent InputFor(PropertyInfo property, EmployeeHealthCheckup record)
+    {
+        var value = property.GetValue(record);
+        var formattedValue = value switch
+        {
+            DateTime dateTime => dateTime.ToString("yyyy-MM-ddTHH:mm"),
+            DateOnly dateOnly => dateOnly.ToString("yyyy-MM-dd"),
+            decimal number => number.ToString("0.##"),
+            _ => value?.ToString() ?? string.Empty
+        };
+
+        var type = property.PropertyType == typeof(DateOnly?) || property.PropertyType == typeof(DateOnly)
+            ? "date"
+            : property.PropertyType == typeof(DateTime?) || property.PropertyType == typeof(DateTime)
+                ? "datetime-local"
+                : IsNumeric(property.PropertyType)
+                    ? "number"
+                    : "text";
+        var isReadOnly = property.Name is nameof(EmployeeHealthCheckup.RegnNo) or nameof(EmployeeHealthCheckup.CheckupDate) or nameof(EmployeeHealthCheckup.FactoryName);
+        var readOnlyAttribute = isReadOnly ? " readonly" : string.Empty;
+        if (property.Name == nameof(EmployeeHealthCheckup.CheckupDate))
+        {
+            var hiddenValue = value is DateTime hiddenDate
+                ? hiddenDate.ToString("O")
+                : string.Empty;
+            var displayValue = value is DateTime displayDate
+                ? displayDate.ToLocalTime().ToString("dd MMM yyyy hh:mm tt")
+                : string.Empty;
+
+            return new HtmlString($"""
+                <input type="hidden" name="{property.Name}" value="{System.Net.WebUtility.HtmlEncode(hiddenValue)}">
+                <input class="form-control text-uppercase" id="{property.Name}{record.Id}" type="text" value="{System.Net.WebUtility.HtmlEncode(displayValue)}" readonly>
+                """);
+        }
+
+        var cssClass = property.Name == nameof(EmployeeHealthCheckup.EmployeeName)
+            ? "form-control edit-employee-master-input"
+            : SimpleMasterMetadata(property.Name) is not null
+                ? "form-control edit-simple-master-input"
+                : "form-control";
+        var metadata = SimpleMasterMetadata(property.Name);
+        var dataAttributes = metadata is null
+            ? string.Empty
+            : $" data-master-type=\"{metadata.Value.Type}\" data-master-label=\"{metadata.Value.Label}\"";
+
+        var inputHtml = $"<input class=\"{cssClass} text-uppercase\" id=\"{property.Name}{record.Id}\" name=\"{property.Name}\" type=\"{type}\" value=\"{System.Net.WebUtility.HtmlEncode(formattedValue)}\" autocomplete=\"off\"{dataAttributes}{readOnlyAttribute}>";
+        if (!isReadOnly && (property.Name == nameof(EmployeeHealthCheckup.EmployeeName) || metadata is not null))
+        {
+            return new HtmlString($"""
+                <div class="input-group">
+                    {inputHtml}
+                    <button class="btn btn-outline-secondary edit-master-open-button" type="button" data-target-input-id="{property.Name}{record.Id}" aria-label="Search {System.Net.WebUtility.HtmlEncode(Label(property.Name))}" title="Search {System.Net.WebUtility.HtmlEncode(Label(property.Name))}"><i class="bi bi-search" aria-hidden="true"></i></button>
+                </div>
+                """);
+        }
+
+        return new HtmlString(inputHtml);
+    }
+
+    private static (string Type, string Label)? SimpleMasterMetadata(string propertyName)
+    {
+        return propertyName switch
+        {
+            nameof(EmployeeHealthCheckup.ContractorName) => ("contractor", "Name of Contractor"),
+            nameof(EmployeeHealthCheckup.IdentificationMark) => ("idMark", "Identification Mark"),
+            nameof(EmployeeHealthCheckup.NatureOfJob) => ("jobNature", "Nature of Job"),
+            nameof(EmployeeHealthCheckup.Department) => ("department", "Department"),
+            _ => null
+        };
+    }
+
+    private static bool IsNumeric(Type type)
+    {
+        var nullableType = Nullable.GetUnderlyingType(type) ?? type;
+        return nullableType == typeof(int) || nullableType == typeof(long) || nullableType == typeof(decimal);
+    }
+}
+

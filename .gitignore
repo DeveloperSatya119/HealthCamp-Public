@@ -1,0 +1,53 @@
+## Build results
+bin/
+obj/
+**/bin/
+**/obj/
+HealthCamp.UI/bin/
+HealthCamp.UI/obj/
+
+## Visual Studio
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+## Rider / JetBrains
+.idea/
+*.sln.iml
+
+## VS Code
+.vscode/
+
+## NuGet
+*.nupkg
+*.snupkg
+project.assets.json
+project.nuget.cache
+*.nuget.props
+*.nuget.targets
+
+## Logs
+*.log
+
+## OS files
+.DS_Store
+Thumbs.db
+
+## .NET Core
+*.runtimeconfig.dev.json
+
+## Rider specific
+.idea/
+*.DotSettings.user
+
+## Copilot / temp
+CopilotSnapshots/
+CopilotIndices/
+
+## Publish output
+publish/
+
+## Azure / deployment
+*.Publish.xml

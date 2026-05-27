@@ -1,0 +1,27 @@
+@{
+    var messages = new[]
+    {
+        new { Text = TempData["ToastSuccess"] as string ?? TempData["Success"] as string, Css = "text-bg-success", Icon = "bi-check-circle-fill", Title = "Success" },
+        new { Text = TempData["ToastError"] as string ?? TempData["Error"] as string, Css = "text-bg-danger", Icon = "bi-exclamation-circle-fill", Title = "Error" },
+        new { Text = TempData["ToastWarning"] as string ?? TempData["Warning"] as string, Css = "text-bg-warning", Icon = "bi-exclamation-triangle-fill", Title = "Warning" },
+        new { Text = TempData["ToastInfo"] as string ?? TempData["Info"] as string, Css = "text-bg-primary", Icon = "bi-info-circle-fill", Title = "Info" }
+    }.Where(message => !string.IsNullOrWhiteSpace(message.Text)).ToList();
+}
+
+@if (messages.Count > 0)
+{
+    <div class="toast-container position-fixed top-0 end-0 p-3 app-toast-container">
+        @foreach (var message in messages)
+        {
+            <div class="toast app-toast @message.Css border-0" role="alert" aria-live="assertive" aria-atomic="true" data-bs-delay="3500">
+                <div class="d-flex">
+                    <div class="toast-body d-flex align-items-center gap-2">
+                        <i class="bi @message.Icon" aria-hidden="true"></i>
+                        <span>@message.Text</span>
+                    </div>
+                    <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+                </div>
+            </div>
+        }
+    </div>
+}

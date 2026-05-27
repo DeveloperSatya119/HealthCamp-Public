@@ -1,0 +1,19 @@
+@model UserFormViewModel
+@{
+    ViewData["Title"] = "Create User";
+}
+
+@* <h1 class="h3 mb-3">Create User</h1> *@
+
+<form asp-action="Create" method="post" class="row g-3" data-loading-form>
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+    <partial name="_UserForm" model="Model" />
+    <div class="col-12">
+        <button type="submit" class="btn btn-success" data-loading-text="Saving...">Save</button>
+        <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+    </div>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

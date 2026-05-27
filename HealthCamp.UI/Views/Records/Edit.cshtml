@@ -1,0 +1,20 @@
+@model HealthRecordFormViewModel
+@{
+    ViewData["Title"] = "Edit Record";
+}
+
+<h1 class="h3 mb-3">Edit Record</h1>
+
+<form asp-action="Edit" asp-route-id="@Model.Id" method="post" enctype="multipart/form-data" class="row g-3">
+    <input asp-for="Id" type="hidden">
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+    <partial name="_RecordForm" model="Model" />
+    <div class="col-12">
+        <button type="submit" class="btn btn-success">Update</button>
+        <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+    </div>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

@@ -1,0 +1,81 @@
+@model AdminDashboardViewModel
+@{
+    var isViewer = User.IsInRole("Viewer");
+    var isAdmin = User.IsInRole("Admin");
+    var isUser = User.IsInRole("User");
+    ViewData["Title"] = isAdmin ? "Admin Dashboard" : "Dashboard";
+}
+
+<div class="admin-stats-grid">
+    <div class="admin-stat-card">
+        <span class="stat-label">Total Patient Registered</span>
+        <strong>@Model.TotalRecords</strong>
+        <span class="stat-meta">All patient records</span>
+    </div>
+    <div class="admin-stat-card">
+        <span class="stat-label">Records Added Today</span>
+        <strong>@Model.TodayRecords</strong>
+        <span class="stat-meta">Registered today</span>
+    </div>
+    @if (isAdmin)
+    {
+        <div class="admin-stat-card">
+            <span class="stat-label">Users</span>
+            <strong>@Model.TotalUsers</strong>
+            <span class="stat-meta">@Model.ActiveUsers active users</span>
+        </div>
+        <div class="admin-stat-card">
+            <span class="stat-label">Admins</span>
+            <strong>@Model.AdminUsers</strong>
+            <span class="stat-meta">Admin role accounts</span>
+        </div>
+    }
+    else if (isViewer)
+    {
+        <a class="admin-stat-card admin-stat-link" asp-controller="Records" asp-action="Index">
+            <span class="stat-label">Patient Record</span>
+            <strong><i class="bi bi-clipboard2-pulse" aria-hidden="true"></i></strong>
+            <span class="stat-meta">View patient registration details</span>
+        </a>
+        <a class="admin-stat-card admin-stat-link" asp-controller="Reports" asp-action="Index">
+            <span class="stat-label">Report</span>
+            <strong><i class="bi bi-bar-chart-line" aria-hidden="true"></i></strong>
+            <span class="stat-meta">View patient record reports</span>
+        </a>
+    }
+</div>
+
+@if (isUser || isViewer)
+{
+    <div class="user-info-card">
+        <div class="user-info-header">
+            <span class="action-icon"><i class="bi bi-person-badge" aria-hidden="true"></i></span>
+            <div>
+                <h2>Login Information</h2>
+                <div class="text-muted small">@Model.CurrentUserNameForLogin</div>
+            </div>
+        </div>
+        <div class="user-info-grid">
+            <div>
+                <span>Name</span>
+                <strong>@Model.CurrentUserName</strong>
+            </div>
+            <div>
+                <span>Username</span>
+                <strong>@Model.CurrentUserNameForLogin</strong>
+            </div>
+            <div>
+                <span>User Role</span>
+                <strong>@Model.CurrentUserRole</strong>
+            </div>
+            <div>
+                <span>Created Date</span>
+                <strong>@(Model.CurrentUserCreatedAtUtc?.ToLocalTime().ToString("dd MMM yyyy hh:mm tt") ?? "-")</strong>
+            </div>
+            <div>
+                <span>Active Status</span>
+                <strong>@(Model.CurrentUserIsActive == true ? "Active" : "Inactive")</strong>
+            </div>
+        </div>
+    </div>
+}

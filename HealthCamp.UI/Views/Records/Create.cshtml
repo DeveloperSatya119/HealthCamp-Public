@@ -1,0 +1,1949 @@
+@model HealthRecordFormViewModel
+@{
+    ViewData["Title"] = "Employee Health Checkup";
+}
+
+<style>
+  body {
+    background: #f4f6f9;
+    font-size: 16px;
+  }
+
+  .page-wrapper {
+    max-width: 1400px;
+    margin: auto;
+    padding: 20px;
+  }
+
+  .section-card {
+    border: 0;
+    border-radius: 12px;
+    box-shadow: 0 2px 10px rgba(0,0,0,.08);
+    margin-bottom: 18px;
+  }
+
+  .section-title {
+    color: #b00020;
+    font-weight: 700;
+    border-bottom: 1px solid #eee;
+    padding-bottom: 8px;
+    margin-bottom: 15px;
+  }
+
+  .page-wrapper label {
+    font-size: 15px;
+    font-weight: 600;
+    color: #34495e;
+    margin-bottom: 4px;
+    display: block;
+  }
+
+  .page-wrapper .form-control,
+  .page-wrapper .form-select {
+    height: 38px;
+    font-size: 16px;
+    border-radius: 6px;
+    padding: 6px 10px;
+  }
+
+  .page-wrapper textarea.form-control {
+    height: 78px;
+    resize: vertical;
+  }
+
+
+
+  .photo-box {
+    height: 180px;
+    border: 1px solid #d7dee8;
+    border-radius: 10px;
+    background: #fafafa;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    color: #777;
+    text-align: center;
+    overflow: hidden;
+  }
+
+  .photo-box img,
+  .photo-box video,
+  .signature-preview img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  .signature-preview {
+    height: 180px;
+    border: 1px dashed #cfd7e2;
+    border-radius: 10px;
+    background: #fff;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #777;
+    font-weight: 600;
+    overflow: hidden;
+    touch-action: none;
+    user-select: none;
+  }
+
+  .signature-preview-placeholder {
+    text-align: center;
+  }
+
+  .media-section .form-control,
+  .media-section .form-select,
+  .media-section .btn {
+    min-height: 31px;
+    height: 31px;
+    padding: 3px 8px;
+    font-size: 14px;
+    line-height: 1.2;
+  }
+
+  .media-section .media-control-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .media-section .media-control-grid .btn {
+    white-space: nowrap;
+  }
+
+  .signature-device-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 6px;
+  }
+
+  .signature-pad-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 10px;
+    background: #fff;
+    touch-action: none;
+    display: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .sticky-actions {
+    position: sticky;
+    bottom: 0;
+    background: #fff;
+    padding: 12px;
+    border-top: 1px solid #ddd;
+    box-shadow: 0 -2px 10px rgba(0,0,0,.08);
+    z-index: 20;
+  }
+
+  .field-col {
+    margin-bottom: 14px;
+  }
+
+  .employee-details-grid > .full-row-field {
+    flex: 0 0 100%;
+    max-width: 100%;
+    width: 100%;
+  }
+
+  @@media (max-width: 767.98px) {
+    body {
+      font-size: 15px;
+    }
+
+    .page-wrapper {
+      padding: 10px;
+    }
+
+    .section-card {
+      margin-bottom: 12px;
+      border-radius: 8px;
+    }
+
+    .section-card .card-body {
+      padding: .85rem;
+    }
+
+    .section-title {
+      font-size: 1rem;
+      margin-bottom: 12px;
+    }
+
+    .page-wrapper .form-control,
+    .page-wrapper .form-select {
+      font-size: 16px;
+      min-height: 42px;
+      height: auto;
+    }
+
+    .media-section .media-control-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .signature-device-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .sticky-actions {
+      padding: 10px;
+    }
+
+    .sticky-actions .d-flex {
+      display: grid !important;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      width: 100%;
+    }
+
+    .sticky-actions .btn {
+      width: 100%;
+      white-space: normal;
+    }
+  }
+
+</style>
+
+<div class="page-wrapper">
+
+  @* <div class="d-flex justify-content-between align-items-center mb-3"> *@
+  @*   <h4 class="fw-bold mb-0">Employee Health Checkup</h4> *@
+  @*   <span class="badge bg-primary">New Record</span> *@
+  @* </div> *@
+
+  <form asp-action="Create" method="post" enctype="multipart/form-data" data-loading-form id="recordCreateForm">
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+
+    <div class="card section-card">
+      <div class="card-body">
+        <h5 class="section-title">Employee Details</h5>
+
+        <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 employee-details-grid">
+          <div class="col field-col">
+            <label>Regn. No</label>
+            <input class="form-control" id="regnNoDisplay" value="@(Model.NextRegnNo?.ToString() ?? "Auto")" readonly>
+          </div>
+
+          <div class="col field-col">
+            <label>Date</label>
+            <input class="form-control" type="text" value="@DateTime.Now.ToString("dd MMM yyyy hh:mm tt")" readonly>
+          </div>
+
+          <div class="col field-col">
+            <label asp-for="PatientName">Name of Employee</label>
+            <div class="input-group">
+              <input asp-for="PatientName" class="form-control text-uppercase">
+              <button class="btn btn-outline-secondary master-open-button" type="button" data-target-input="#PatientName" aria-label="Search employee" title="Search employee"><i class="bi bi-search" aria-hidden="true"></i></button>
+            </div>
+            <span asp-validation-for="PatientName" class="text-danger small"></span>
+          </div>
+
+          <div class="col field-col">
+            <label asp-for="PhoneNumber">Mobile</label>
+            <input asp-for="PhoneNumber" class="form-control">
+            <span asp-validation-for="PhoneNumber" class="text-danger small"></span>
+          </div>
+
+          <div class="col field-col">
+            <label>Employee Distinguishing No.</label>
+            <input class="form-control" name="EmployeeDistinguishingNo">
+          </div>
+
+          <div class="col field-col">
+            <label>ECd</label>
+            <input asp-for="Ecd" class="form-control">
+            <span asp-validation-for="Ecd" class="text-danger small"></span>
+          </div>
+
+          <div class="col field-col">
+            <label>Employee's AADHAR</label>
+            <input class="form-control numeric-only" name="Aadhar" maxlength="12" inputmode="numeric" pattern="[0-9]{12}">
+          </div>
+
+          <div class="col field-col">
+            <label>Name of Factory</label>
+            <input class="form-control text-uppercase" name="FactoryName" value="IFFCO" readonly>
+          </div>
+
+          <div class="col field-col">
+            <label>Name of Contractor</label>
+            <div class="input-group">
+              <input class="form-control simple-master-input text-uppercase" name="ContractorName" data-master-type="contractor" data-master-label="Name of Contractor" autocomplete="off">
+              <button class="btn btn-outline-secondary master-open-button" type="button" data-target-input="[name='ContractorName']" aria-label="Search contractor" title="Search contractor"><i class="bi bi-search" aria-hidden="true"></i></button>
+            </div>
+          </div>
+
+          <div class="col field-col">
+            <label asp-for="Gender">Gender</label>
+            <select asp-for="Gender" class="form-select">
+              <option value="">Select</option>
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+              <option value="Other">Other</option>
+            </select>
+            <span asp-validation-for="Gender" class="text-danger small"></span>
+          </div>
+
+          <div class="col field-col">
+            <label>Father/Husband Name</label>
+            <input class="form-control" name="FatherOrHusbandName">
+          </div>
+
+          <div class="col field-col">
+            <label>Date of Birth</label>
+            <input class="form-control" type="date" name="DateOfBirth" id="dateOfBirth">
+          </div>
+
+          <div class="col field-col">
+            <label asp-for="Age">Age</label>
+            <input asp-for="Age" class="form-control numeric-only" id="ageInput" inputmode="numeric" min="0" max="130">
+            <span asp-validation-for="Age" class="text-danger small"></span>
+          </div>
+
+          <div class="col field-col">
+            <label>Identification Mark</label>
+            <div class="input-group">
+              <input class="form-control simple-master-input text-uppercase" name="IdentificationMark" data-master-type="idMark" data-master-label="Identification Mark" autocomplete="off">
+              <button class="btn btn-outline-secondary master-open-button" type="button" data-target-input="[name='IdentificationMark']" aria-label="Search identification mark" title="Search identification mark"><i class="bi bi-search" aria-hidden="true"></i></button>
+            </div>
+          </div>
+
+          <div class="col field-col">
+            <label>Nature of Job</label>
+            <div class="input-group">
+              <input class="form-control simple-master-input text-uppercase" name="NatureOfJob" data-master-type="jobNature" data-master-label="Nature of Job" autocomplete="off">
+              <button class="btn btn-outline-secondary master-open-button" type="button" data-target-input="[name='NatureOfJob']" aria-label="Search nature of job" title="Search nature of job"><i class="bi bi-search" aria-hidden="true"></i></button>
+            </div>
+          </div>
+
+          <div class="col field-col">
+            <label>Department</label>
+            <div class="input-group">
+              <input class="form-control simple-master-input text-uppercase" name="Department" data-master-type="department" data-master-label="Department" autocomplete="off">
+              <button class="btn btn-outline-secondary master-open-button" type="button" data-target-input="[name='Department']" aria-label="Search department" title="Search department"><i class="bi bi-search" aria-hidden="true"></i></button>
+            </div>
+          </div>
+
+          <div class="col field-col">
+            <label>Year of Employment</label>
+            <input class="form-control numeric-only" name="YearOfEmployment" id="yearOfEmployment" maxlength="4" inputmode="numeric" pattern="[0-9]{4}">
+          </div>
+
+          <div class="col field-col">
+            <label>Years</label>
+            <input class="form-control numeric-only" name="YearsOfEmployment" id="yearsOfEmployment" inputmode="numeric">
+          </div>
+
+          <div class="col field-col full-row-field">
+            <label>Address</label>
+            <textarea class="form-control address-field" name="Address"></textarea>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card section-card media-section">
+      <div class="card-body">
+        <h5 class="section-title">Photo & Signature</h5>
+        <div class="row g-3">
+          <div class="col-lg-6">
+            <label>Photo</label>
+            <div class="d-flex gap-3 mb-2">
+              <div class="form-check">
+                <input class="form-check-input photo-mode-radio" type="radio" name="photoMode" id="photoModeFile" value="file" checked>
+                <label class="form-check-label" for="photoModeFile">Choose File</label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input photo-mode-radio" type="radio" name="photoMode" id="photoModeCamera" value="camera">
+                <label class="form-check-label" for="photoModeCamera">Capture from Camera</label>
+              </div>
+            </div>
+            <div class="photo-box mb-3" id="photoPreview">PHOTO<br>NOT AVAILABLE</div>
+            <video class="photo-box mb-3 d-none" id="cameraPreview" autoplay playsinline muted></video>
+            <canvas id="photoCanvas" class="d-none"></canvas>
+            <input asp-for="CapturedPhotoDataUrl" type="hidden" id="capturedPhotoDataUrl">
+            <div id="photoFileControls">
+              <input asp-for="PhotoUpload" type="file" class="form-control form-control-sm mb-2" id="photoUpload" accept="image/*">
+            </div>
+            <div id="photoCameraControls" class="d-none">
+              <select class="form-select form-select-sm mb-2" id="cameraSelect" aria-label="Camera source"></select>
+              <div class="media-control-grid">
+                <button type="button" class="btn btn-outline-primary" id="startCameraButton">Start Camera</button>
+                <button type="button" class="btn btn-outline-secondary" id="switchCameraButton">Switch Camera</button>
+                <button type="button" class="btn btn-primary" id="capturePhotoButton" disabled>Capture Photo</button>
+              </div>
+            </div>
+            <span asp-validation-for="PhotoUpload" class="text-danger small"></span>
+          </div>
+
+          <div class="col-lg-6">
+            <label>Signature</label>
+            <div class="d-flex gap-3 mb-2">
+              <div class="form-check">
+                <input class="form-check-input signature-mode-radio" type="radio" name="signatureMode" id="signatureModeFile" value="file" checked>
+                <label class="form-check-label" for="signatureModeFile">Choose File</label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input signature-mode-radio" type="radio" name="signatureMode" id="signatureModeDevice" value="device">
+                <label class="form-check-label" for="signatureModeDevice">Digital Signature</label>
+              </div>
+            </div>
+            <div class="signature-preview mb-3" id="signaturePreview">
+              <span class="signature-preview-placeholder" id="signaturePreviewPlaceholder">SIGNATURE<br>NOT UPLOADED</span>
+              <canvas id="signaturePadCanvas" class="signature-pad-canvas"></canvas>
+            </div>
+            <div id="signatureFileControls">
+              <input asp-for="SignatureUpload" type="file" class="form-control form-control-sm mb-2" id="signatureUpload" accept="image/*">
+            </div>
+            <div id="signatureDeviceControls" class="d-none">
+              <select class="form-select form-select-sm mb-2" id="signatureDeviceSelect" aria-label="Signature device"></select>
+              <div class="signature-device-grid mb-2">
+                <button type="button" class="btn btn-outline-primary btn-sm" id="startSignatureDeviceButton">Start Device</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="clearSignaturePadButton">Clear</button>
+                <button type="button" class="btn btn-primary btn-sm" id="captureSignatureDeviceButton" disabled>Capture</button>
+              </div>
+            </div>
+            <span asp-validation-for="SignatureUpload" class="text-danger small"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card section-card">
+      <div class="card-body">
+        <h5 class="section-title">General Survey</h5>
+
+        <div class="row row-cols-1 row-cols-md-2 row-cols-lg-4">
+          <div class="col field-col">
+            <label>Health</label>
+            <select class="form-select" name="Health">
+              <option>Fair</option>
+              <option selected>Good</option>
+              <option>Poor</option>
+            </select>
+          </div>
+
+          <div class="col field-col">
+            <label asp-for="HeightCm">Height (CM)</label>
+            <input asp-for="HeightCm" class="form-control" id="heightCmInput">
+            <span asp-validation-for="HeightCm" class="text-danger small"></span>
+          </div>
+
+          <div class="col field-col">
+            <label asp-for="WeightKg">Weight (Kg)</label>
+            <input asp-for="WeightKg" class="form-control" id="weightKgInput">
+            <span asp-validation-for="WeightKg" class="text-danger small"></span>
+          </div>
+
+          <div class="col field-col">
+            <label>BMI</label>
+            <input class="form-control" name="Bmi" id="bmiInput" readonly>
+          </div>
+
+          <div class="col field-col">
+            <label>Blood Group</label>
+            <select class="form-select" name="BloodGroup">
+              <option value="">Select</option>
+              <option>A+</option>
+              <option>A-</option>
+              <option>B+</option>
+              <option>B-</option>
+              <option>AB+</option>
+              <option>AB-</option>
+              <option>O+</option>
+              <option>O-</option>
+            </select>
+          </div>
+
+          <div class="col field-col">
+            <label>RBS(mg/dL)</label>
+            <input class="form-control" name="Rbs">
+          </div>
+
+          <div class="col field-col">
+            <label>HB%</label>
+            <input class="form-control" name="Hb">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row">
+
+      <div class="col-lg-6">
+
+        <div class="card section-card">
+          <div class="card-body">
+            <h5 class="section-title">Eye Vision</h5>
+
+            <div class="row row-cols-1 row-cols-md-2">
+              <div class="col field-col">
+                <label>Eye Vision</label>
+                <select class="form-select" name="EyeVision">
+                  <option>Normal</option>
+                  <option>Abnormal</option>
+                </select>
+              </div>
+
+              <div class="col field-col">
+                <label>Use of Glass</label>
+                <select class="form-select" name="UseOfGlass">
+                  <option>No</option>
+                  <option>Yes</option>
+                </select>
+              </div>
+
+              <div class="col field-col">
+                <label>Distance Vision RE</label>
+                <input class="form-control" name="DistanceVisionRe" value="6/6">
+              </div>
+
+              <div class="col field-col">
+                <label>Distance Vision LE</label>
+                <input class="form-control" name="DistanceVisionLe" value="6/6">
+              </div>
+
+              <div class="col field-col">
+                <label>Near Vision RE</label>
+                <input class="form-control" name="NearVisionRe" value="N/6">
+              </div>
+
+              <div class="col field-col">
+                <label>Near Vision LE</label>
+                <input class="form-control" name="NearVisionLe" value="N/6">
+              </div>
+
+              <div class="col field-col">
+                <label>Color Vision</label>
+                <select class="form-select" name="ColorVision">
+                  <option>Normal</option>
+                  <option>Abnormal</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card section-card">
+          <div class="card-body">
+            <h5 class="section-title">Hearing</h5>
+
+            <div class="row row-cols-1 row-cols-md-2">
+              <div class="col field-col">
+                <label>Hearing</label>
+                <select class="form-select" name="Hearing">
+                  <option selected>Normal</option>
+                  <option>Abnormal</option>
+                </select>
+              </div>
+
+              <div class="col field-col">
+                <label>Audiometry</label>
+                <select class="form-select" name="Audiometry">
+                  <option selected>Normal</option>
+                  <option>Abnormal</option>
+                </select>
+              </div>
+
+              <div class="col field-col">
+                <label>Right Ear dB</label>
+                <select class="form-select" name="RightEarDb">
+                  <option selected>Normal</option>
+                  <option>Abnormal</option>
+                </select>
+              </div>
+
+              <div class="col field-col">
+                <label>Left Ear dB</label>
+                <select class="form-select" name="LeftEarDb">
+                  <option selected>Normal</option>
+                  <option>Abnormal</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card section-card">
+          <div class="card-body">
+            <h5 class="section-title">Respiratory System and Chest Measurement</h5>
+
+            <div class="row row-cols-1 row-cols-md-2">
+              <div class="col field-col">
+                <label>Inspiration</label>
+                <input class="form-control" name="Inspiration">
+              </div>
+
+              <div class="col field-col">
+                <label>Expiration</label>
+                <input class="form-control" name="Expiration">
+              </div>
+
+              <div class="col field-col">
+                <label>Respirate Rate / Min</label>
+                <input class="form-control" name="RespiratoryRate">
+              </div>
+
+              <div class="col field-col">
+                <label>P.F.T.</label>
+                <select class="form-select" name="Pft">
+                  <option selected>Normal</option>
+                  <option>Abnormal</option>
+                </select>
+              </div>
+
+              <div class="col field-col">
+                <label>FVC</label>
+                <select class="form-select" name="Fvc">
+                  <option selected>Normal</option>
+                  <option>Abnormal</option>
+                </select>
+              </div>
+
+              <div class="col field-col">
+                <label>FEV1/FVC</label>
+                <select class="form-select" name="Fev1Fvc">
+                  <option selected>Normal</option>
+                  <option>Abnormal</option>
+                </select>
+              </div>
+
+              <div class="col field-col">
+                <label>X-Ray</label>
+                <select class="form-select" name="XRay">
+                  <option selected>Normal</option>
+                  <option>Abnormal</option>
+                </select>
+              </div>
+
+              <div class="col field-col">
+                <label>Remark if any</label>
+                <select class="form-select" name="RespiratoryRemark">
+                  <option>Fair</option>
+                  <option selected>Good</option>
+                  <option>Poor</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="col-lg-6">
+
+        <div class="card section-card">
+          <div class="card-body">
+            <h5 class="section-title">Cardiovascular System</h5>
+
+            <div class="row row-cols-1 row-cols-md-2">
+              <div class="col field-col">
+                <label>Pulse Rate / Min</label>
+                <input class="form-control" name="PulseRate">
+              </div>
+
+              <div class="col field-col">
+                <label>Heart Sound</label>
+                <select class="form-select" name="HeartSound">
+                  <option selected>Normal</option>
+                  <option>Abnormal</option>
+                </select>
+              </div>
+
+              <div class="col field-col">
+                <label asp-for="BloodPressure">BP SYSTOLIC mmHg</label>
+                <input asp-for="BloodPressure" class="form-control" placeholder="120">
+                <span asp-validation-for="BloodPressure" class="text-danger small"></span>
+              </div>
+
+              <div class="col field-col">
+                <label>DIASTOLIC mmHg</label>
+                <input class="form-control" name="BPDiastolicMMHG" placeholder="80">
+              </div>
+
+              <div class="col field-col">
+                <label>E.C.G.</label>
+                <select class="form-select" name="Ecg">
+                  <option selected>Normal</option>
+                  <option>Abnormal</option>
+                </select>
+              </div>
+
+              <div class="col field-col">
+                <label>Remark if any</label>
+                <select class="form-select" name="CardiovascularRemark">
+                  <option>Fair</option>
+                  <option selected>Good</option>
+                  <option>Poor</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card section-card">
+          <div class="card-body">
+            <h5 class="section-title">Abdomen</h5>
+
+            <div class="row row-cols-1 row-cols-md-2">
+              <div class="col field-col">
+                <label>Tenderness</label>
+                <select class="form-select" name="Tenderness">
+                  <option>Yes</option>
+                  <option selected>No</option>
+                </select>
+              </div>
+
+              <div class="col field-col">
+                <label>Liver</label>
+                <select class="form-select" name="Liver">
+                  <option selected>Normal</option>
+                  <option>Abnormal</option>
+                </select>
+              </div>
+
+              <div class="col field-col">
+                <label>Spleen</label>
+                <select class="form-select" name="Spleen">
+                  <option selected>Normal</option>
+                  <option>Abnormal</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card section-card">
+          <div class="card-body">
+            <h5 class="section-title">Nervous System</h5>
+
+            <div class="row row-cols-1 row-cols-md-2">
+              <div class="col field-col">
+                <label>Nervous System</label>
+                <select class="form-select" name="NervousSystem">
+                  <option selected>Normal</option>
+                  <option>Abnormal</option>
+                </select>
+              </div>
+
+              <div class="col field-col">
+                <label>History of Fits</label>
+                <select class="form-select" name="HistoryOfFits">
+                  <option>Yes</option>
+                  <option selected>No</option>
+                </select>
+              </div>
+
+              <div class="col field-col">
+                <label>Epilepsy</label>
+                <select class="form-select" name="Epilepsy">
+                  <option>Yes</option>
+                  <option selected>No</option>
+                </select>
+              </div>
+
+              <div class="col field-col">
+                <label>Remark on Mental Health</label>
+                <select class="form-select" name="MentalHealthRemark">
+                  <option>Fair</option>
+                  <option selected>Good</option>
+                  <option>Poor</option>
+                </select>
+              </div>
+
+              <div class="col field-col">
+                <label>Locomoter System</label>
+                <select class="form-select" name="LocomoterSystem">
+                  <option selected>Normal</option>
+                  <option>Abnormal</option>
+                </select>
+              </div>
+
+              <div class="col field-col">
+                <label>Skin Condition</label>
+                <select class="form-select" name="SkinCondition">
+                  <option selected>Normal</option>
+                  <option>Abnormal</option>
+                </select>
+              </div>
+
+              <div class="col field-col">
+                <label>Hernia</label>
+                <select class="form-select" name="Hernia">
+                  <option selected>Normal</option>
+                  <option>Abnormal</option>
+                </select>
+              </div>
+
+              <div class="col field-col">
+                <label>Hydrocele</label>
+                <select class="form-select" name="Hydrocele">
+                  <option selected>Normal</option>
+                  <option>Abnormal</option>
+                </select>
+              </div>
+
+              <div class="col field-col">
+                <label>Present Complaint if any</label>
+                <select class="form-select" name="PresentComplaint">
+                  <option>Yes</option>
+                  <option selected>No</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+
+    <div class="card section-card">
+      <div class="card-body">
+        <h5 class="section-title">Summary of Findings</h5>
+
+        <div class="row row-cols-1 row-cols-md-2 row-cols-lg-4">
+          <div class="col field-col">
+            <label>Heart Disease</label>
+            <select class="form-select" name="HeartDisease">
+              <option>Yes</option>
+              <option selected>No</option>
+            </select>
+          </div>
+
+          <div class="col field-col">
+            <label>Hypertension</label>
+            <select class="form-select" name="Hypertension">
+              <option>Yes</option>
+              <option selected>No</option>
+            </select>
+          </div>
+
+          <div class="col field-col">
+            <label>Diabetes Mellitus</label>
+            <select class="form-select" name="DiabetesMellitus">
+              <option>Yes</option>
+              <option selected>No</option>
+            </select>
+          </div>
+
+          <div class="col field-col">
+            <label>Epilepsy</label>
+            <select class="form-select" name="SummaryEpilepsy">
+              <option>Yes</option>
+              <option selected>No</option>
+            </select>
+          </div>
+
+          <div class="col field-col">
+            <label>T.B.</label>
+            <select class="form-select" name="Tb">
+              <option>Yes</option>
+              <option selected>No</option>
+            </select>
+          </div>
+
+          <div class="col field-col">
+            <label>Others</label>
+            <select class="form-select" name="Others">
+              <option>Yes</option>
+              <option selected>No</option>
+            </select>
+          </div>
+
+          <div class="col field-col">
+            <label>Occupational Disease</label>
+            <select class="form-select" name="OccupationalDisease">
+              <option>Yes</option>
+              <option selected>No</option>
+            </select>
+          </div>
+
+          <div class="col field-col">
+            <label asp-for="Notes">Recommendation if any</label>
+            <textarea asp-for="Notes" class="form-control"></textarea>
+            <span asp-validation-for="Notes" class="text-danger small"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sticky-actions rounded">
+      <div class="d-flex gap-2 justify-content-end flex-wrap">
+        <button type="submit" class="btn btn-primary" id="saveRecordButton" data-loading-text="Saving...">Save [F10]</button>
+        <button type="button" class="btn btn-outline-primary" id="newRecordButton">New</button>
+        <a asp-action="Index" class="btn btn-outline-secondary" data-app-loader="true" data-app-loader-text="Closing Patient Records...">Cancel</a>
+        <a asp-action="Form31A" asp-route-id="@Model.SavedRecordId" class="btn btn-outline-secondary report-link" data-report-action="@Url.Action("Form31A", "Records")" data-app-loader="true" data-app-loader-text="Downloading Form 31A..." target="_blank" rel="noopener">Form 31 A</a>
+        <a asp-action="Form30" asp-route-id="@Model.SavedRecordId" class="btn btn-outline-secondary report-link" data-report-action="@Url.Action("Form30", "Records")" data-app-loader="true" data-app-loader-text="Downloading Form 30..." target="_blank" rel="noopener">Form 30</a>
+        <a asp-action="BloodReport" asp-route-id="@Model.SavedRecordId" class="btn btn-outline-secondary report-link" data-report-action="@Url.Action("BloodReport", "Records")" data-app-loader="true" data-app-loader-text="Downloading Blood Report..." target="_blank" rel="noopener">Blood Report</a>
+        <a asp-action="XRayReport" asp-route-id="@Model.SavedRecordId" class="btn btn-outline-secondary report-link" data-report-action="@Url.Action("XRayReport", "Records")" data-app-loader="true" data-app-loader-text="Downloading X-Ray Report..." target="_blank" rel="noopener">X-Ray Report</a>
+      </div>
+    </div>
+
+  </form>
+</div>
+
+<div class="modal fade" id="simpleMasterModal" tabindex="-1" aria-labelledby="simpleMasterModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title h5" id="simpleMasterModalLabel">Select Value</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label" for="simpleMasterSearchText">Search</label>
+          <input class="form-control" id="simpleMasterSearchText" autocomplete="off" placeholder="Type at least 1 character">
+        </div>
+        <div class="list-group" id="simpleMasterResults">
+          <div class="text-muted text-center py-4">Type at least 1 character to search.</div>
+        </div>
+        <div class="d-flex justify-content-between align-items-center mt-3">
+          <button type="button" class="btn btn-sm btn-outline-secondary" id="simpleMasterPrev">Previous</button>
+          <span class="small text-muted" id="simpleMasterPageInfo"></span>
+          <button type="button" class="btn btn-sm btn-outline-secondary" id="simpleMasterNext">Next</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="employeeMasterModal" tabindex="-1" aria-labelledby="employeeMasterModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title h5" id="employeeMasterModalLabel">Select Employee</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label" for="employeeMasterSearchText">Search Employee</label>
+          <input class="form-control" id="employeeMasterSearchText" autocomplete="off" placeholder="Type at least 1 character">
+        </div>
+        <div class="table-responsive">
+          <table class="table table-sm table-hover align-middle mb-0">
+            <thead>
+            <tr>
+              <th>Name</th>
+              <th>Mobile</th>
+              <th>Father/Husband</th>
+              <th>Distinguishing No.</th>
+              <th>Job</th>
+              <th>Department</th>
+              <th></th>
+            </tr>
+            </thead>
+            <tbody id="employeeMasterResults">
+            <tr>
+              <td colspan="7" class="text-muted text-center py-4">Start typing employee name to search.</td>
+            </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="d-flex justify-content-between align-items-center mt-3">
+          <button type="button" class="btn btn-sm btn-outline-secondary" id="employeeMasterPrev">Previous</button>
+          <span class="small text-muted" id="employeeMasterPageInfo"></span>
+          <button type="button" class="btn btn-sm btn-outline-secondary" id="employeeMasterNext">Next</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+@section Scripts {
+  <partial name="_ValidationScriptsPartial" />
+  <script>
+    (() => {
+      const photoUpload = document.getElementById("photoUpload");
+      const signatureUpload = document.getElementById("signatureUpload");
+      const photoPreview = document.getElementById("photoPreview");
+      const signaturePreview = document.getElementById("signaturePreview");
+      const signaturePreviewPlaceholder = document.getElementById("signaturePreviewPlaceholder");
+      const cameraPreview = document.getElementById("cameraPreview");
+      const cameraSelect = document.getElementById("cameraSelect");
+      const startCameraButton = document.getElementById("startCameraButton");
+      const switchCameraButton = document.getElementById("switchCameraButton");
+      const capturePhotoButton = document.getElementById("capturePhotoButton");
+      const photoModeRadios = document.querySelectorAll(".photo-mode-radio");
+      const photoFileControls = document.getElementById("photoFileControls");
+      const photoCameraControls = document.getElementById("photoCameraControls");
+      const capturedPhotoDataUrl = document.getElementById("capturedPhotoDataUrl");
+      const photoCanvas = document.getElementById("photoCanvas");
+      const signatureModeRadios = document.querySelectorAll(".signature-mode-radio");
+      const signatureFileControls = document.getElementById("signatureFileControls");
+      const signatureDeviceControls = document.getElementById("signatureDeviceControls");
+      const signatureDeviceSelect = document.getElementById("signatureDeviceSelect");
+      const startSignatureDeviceButton = document.getElementById("startSignatureDeviceButton");
+      const clearSignaturePadButton = document.getElementById("clearSignaturePadButton");
+      const captureSignatureDeviceButton = document.getElementById("captureSignatureDeviceButton");
+      const signaturePadCanvas = document.getElementById("signaturePadCanvas");
+      const regnNoDisplay = document.getElementById("regnNoDisplay");
+      const saveRecordButton = document.getElementById("saveRecordButton");
+      const newRecordButton = document.getElementById("newRecordButton");
+      const dateOfBirth = document.getElementById("dateOfBirth");
+      const ageInput = document.getElementById("ageInput");
+      const yearOfEmployment = document.getElementById("yearOfEmployment");
+      const yearsOfEmployment = document.getElementById("yearsOfEmployment");
+      const heightCmInput = document.getElementById("heightCmInput");
+      const weightKgInput = document.getElementById("weightKgInput");
+      const bmiInput = document.getElementById("bmiInput");
+      const patientNameInput = document.getElementById("PatientName");
+      const employeeMasterModalElement = document.getElementById("employeeMasterModal");
+      const employeeMasterSearchText = document.getElementById("employeeMasterSearchText");
+      const employeeMasterResults = document.getElementById("employeeMasterResults");
+      const employeeMasterPrev = document.getElementById("employeeMasterPrev");
+      const employeeMasterNext = document.getElementById("employeeMasterNext");
+      const employeeMasterPageInfo = document.getElementById("employeeMasterPageInfo");
+      const employeeMasterModal = employeeMasterModalElement
+        ? bootstrap.Modal.getOrCreateInstance(employeeMasterModalElement)
+        : null;
+      const simpleMasterModalElement = document.getElementById("simpleMasterModal");
+      const simpleMasterModalTitle = document.getElementById("simpleMasterModalLabel");
+      const simpleMasterSearchText = document.getElementById("simpleMasterSearchText");
+      const simpleMasterResults = document.getElementById("simpleMasterResults");
+      const simpleMasterPrev = document.getElementById("simpleMasterPrev");
+      const simpleMasterNext = document.getElementById("simpleMasterNext");
+      const simpleMasterPageInfo = document.getElementById("simpleMasterPageInfo");
+      const simpleMasterModal = simpleMasterModalElement
+        ? bootstrap.Modal.getOrCreateInstance(simpleMasterModalElement)
+        : null;
+      let activeSimpleMasterInput;
+      let simpleMasterSearchTimeout;
+      let employeeSearchTimeout;
+      let employeeMasterPage = 1;
+      let employeeMasterTotal = 0;
+      let simpleMasterPage = 1;
+      let simpleMasterTotal = 0;
+      let selectedEmployeeRowIndex = -1;
+      let selectedSimpleRowIndex = -1;
+      let isApplyingEmployeeMasterRecord = false;
+      let isApplyingSimpleMasterValue = false;
+      let activeStream;
+      let preferredFacingMode = "environment";
+      let signaturePadContext;
+      let signaturePadDrawing = false;
+      let signaturePadHasInk = false;
+      let signatureHidDevices = [];
+      let signatureGlobalCaptureEnabled = false;
+
+      document.querySelectorAll(".numeric-only").forEach((input) => {
+        input.addEventListener("input", () => {
+          input.value = input.value.replace(/\D/g, "");
+        });
+      });
+
+      document.addEventListener("keydown", (event) => {
+        if (event.key !== "F10" || event.ctrlKey || event.altKey || event.shiftKey || event.metaKey) {
+          return;
+        }
+
+        event.preventDefault();
+        saveRecordButton?.click();
+      });
+
+      const showToast = (message, type = "success") => {
+        let container = document.querySelector(".app-toast-container");
+        if (!container) {
+          container = document.createElement("div");
+          container.className = "toast-container app-toast-container position-fixed top-0 end-0 p-3";
+          document.body.appendChild(container);
+        }
+
+        const toastElement = document.createElement("div");
+        toastElement.className = `toast app-toast align-items-center text-bg-${type} border-0`;
+        toastElement.setAttribute("role", "alert");
+        toastElement.innerHTML = `
+          <div class="d-flex">
+            <div class="toast-body">${message}</div>
+            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+          </div>`;
+        container.appendChild(toastElement);
+        bootstrap.Toast.getOrCreateInstance(toastElement).show();
+      };
+
+      const saveButtonOriginalHtml = saveRecordButton?.innerHTML || "Save [F10]";
+      const finishSaveButtonLoading = (keepDisabled) => {
+        if (!saveRecordButton) {
+          return;
+        }
+
+        saveRecordButton.dataset.loading = "false";
+        saveRecordButton.innerHTML = saveRecordButton.dataset.originalHtml || saveButtonOriginalHtml;
+        saveRecordButton.disabled = keepDisabled;
+      };
+
+      document.getElementById("recordCreateForm")?.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        if (window.jQuery?.validator && !window.jQuery(form).valid()) {
+          return;
+        }
+
+        window.showAppLoader?.("Saving patient record...");
+        saveRecordButton.disabled = true;
+        try {
+          const response = await fetch(form.action, {
+            method: "POST",
+            body: new FormData(form),
+            headers: { "X-Requested-With": "XMLHttpRequest" }
+          });
+
+          const payload = await response.json();
+          if (!response.ok) {
+            finishSaveButtonLoading(false);
+            showToast(payload.message || "Unable to save patient record.", "danger");
+            window.hideAppLoader?.();
+            return;
+          }
+
+          finishSaveButtonLoading(true);
+          regnNoDisplay.value = payload.regnNo;
+          document.querySelectorAll(".report-link").forEach((link) => {
+            link.href = `${link.dataset.reportAction}?id=${payload.id}`;
+          });
+          showToast(payload.message || "Patient record created successfully.");
+          window.hideAppLoader?.();
+        } catch {
+          finishSaveButtonLoading(false);
+          showToast("Unable to save patient record.", "danger");
+          window.hideAppLoader?.();
+        }
+      });
+
+      newRecordButton?.addEventListener("click", () => {
+        window.location.href = "@Url.Action("Create", "Records")";
+      });
+
+      const toIsoDate = (date) => {
+        const month = String(date.getMonth() + 1).padStart(2, "0");
+        const day = String(date.getDate()).padStart(2, "0");
+        return `${date.getFullYear()}-${month}-${day}`;
+      };
+
+      const calculateAgeFromDob = () => {
+        if (!dateOfBirth.value) {
+          return;
+        }
+
+        const dob = new Date(`${dateOfBirth.value}T00:00:00`);
+        const today = new Date();
+        let age = today.getFullYear() - dob.getFullYear();
+        const hasBirthdayPassed =
+          today.getMonth() > dob.getMonth() ||
+          (today.getMonth() === dob.getMonth() && today.getDate() >= dob.getDate());
+
+        if (!hasBirthdayPassed) {
+          age--;
+        }
+
+        ageInput.value = Math.max(age, 0);
+      };
+
+      const calculateDobFromAge = () => {
+        const age = Number.parseInt(ageInput.value, 10);
+        if (Number.isNaN(age) || age < 0 || age > 130) {
+          return;
+        }
+
+        const today = new Date();
+        dateOfBirth.value = toIsoDate(new Date(today.getFullYear() - age, today.getMonth(), today.getDate()));
+      };
+
+      const calculateEmploymentYears = () => {
+        const year = Number.parseInt(yearOfEmployment.value, 10);
+        const currentYear = new Date().getFullYear();
+        if (Number.isNaN(year) || yearOfEmployment.value.length !== 4 || year > currentYear) {
+          yearsOfEmployment.value = "";
+          return;
+        }
+
+        yearsOfEmployment.value = currentYear - year;
+      };
+
+      const calculateEmploymentYear = () => {
+        const years = Number.parseInt(yearsOfEmployment.value, 10);
+        const currentYear = new Date().getFullYear();
+        if (Number.isNaN(years) || years < 0) {
+          yearOfEmployment.value = "";
+          return;
+        }
+
+        yearOfEmployment.value = currentYear - years;
+      };
+
+      const calculateBmi = () => {
+        const heightCm = Number.parseFloat(heightCmInput.value);
+        const weightKg = Number.parseFloat(weightKgInput.value);
+        if (!heightCm || !weightKg || heightCm <= 0 || weightKg <= 0) {
+          bmiInput.value = "";
+          return;
+        }
+
+        const heightM = heightCm / 100;
+        bmiInput.value = (weightKg / (heightM * heightM)).toFixed(2);
+      };
+
+      const setValue = (selector, value) => {
+        const input = document.querySelector(selector);
+        if (input && value !== null && value !== undefined) {
+          input.value = value;
+          input.dispatchEvent(new Event("change", { bubbles: true }));
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+      };
+
+      const normalizeGender = (value) => {
+        const normalized = String(value || "").toLowerCase();
+        if (normalized === "male") return "Male";
+        if (normalized === "female") return "Female";
+        if (normalized === "other") return "Other";
+        return "";
+      };
+
+      const normalizeBloodGroup = (value) => {
+        return String(value || "")
+          .toUpperCase()
+          .replace(/\s+/g, "")
+          .replace("+VE", "+")
+          .replace("-VE", "-");
+      };
+
+      const applyEmployeeMasterRecord = (record) => {
+        isApplyingEmployeeMasterRecord = true;
+        setValue("#PatientName", record.patientName);
+        setValue("#PhoneNumber", record.phoneNumber);
+        setValue("input[name='EmployeeDistinguishingNo']", record.employeeDistinguishingNo);
+        setValue("input[name='Ecd']", record.ecd);
+        setValue("input[name='Aadhar']", record.aadhar);
+        setValue("input[name='FactoryName']", "IFFCO");
+        setValue("input[name='ContractorName']", record.contractorName);
+        setValue("select[name='Gender']", normalizeGender(record.gender));
+        setValue("input[name='FatherOrHusbandName']", record.fatherOrHusbandName);
+        setValue("#dateOfBirth", record.dateOfBirth);
+        setValue("#ageInput", record.age);
+        setValue("input[name='IdentificationMark']", record.identificationMark);
+        setValue("input[name='NatureOfJob']", record.natureOfJob);
+        setValue("input[name='Department']", record.department);
+        setValue("#yearOfEmployment", record.yearOfEmployment);
+        setValue("#yearsOfEmployment", record.yearsOfEmployment);
+        setValue("textarea[name='Address']", record.address);
+        setValue("select[name='Health']", record.health);
+        setValue("#heightCmInput", record.heightCm);
+        setValue("#weightKgInput", record.weightKg);
+        setValue("#bmiInput", record.bmi);
+        setValue("select[name='BloodGroup']", normalizeBloodGroup(record.bloodGroup));
+        setValue("input[name='Rbs']", record.rbs);
+        setValue("input[name='Hb']", record.hb);
+        calculateBmi();
+        employeeMasterModal?.hide();
+        window.setTimeout(() => {
+          isApplyingEmployeeMasterRecord = false;
+        }, 0);
+      };
+
+      const highlightEmployeeRow = () => {
+        employeeMasterResults.querySelectorAll("tr[data-selectable='true']").forEach((row, index) => {
+          row.classList.toggle("table-primary", index === selectedEmployeeRowIndex);
+        });
+      };
+
+      const renderEmployeeMasterResults = (payload) => {
+        const records = payload.items || [];
+        employeeMasterTotal = payload.total || 0;
+        const totalPages = Math.max(Math.ceil(employeeMasterTotal / 10), 1);
+        employeeMasterPageInfo.textContent = `Page ${employeeMasterPage} of ${totalPages}`;
+        employeeMasterPrev.disabled = employeeMasterPage <= 1;
+        employeeMasterNext.disabled = employeeMasterPage >= totalPages;
+        selectedEmployeeRowIndex = records.length ? 0 : -1;
+
+        if (!records.length) {
+          employeeMasterResults.innerHTML = `<tr><td colspan="7" class="text-muted text-center py-4">No matching employees found.</td></tr>`;
+          return;
+        }
+
+        employeeMasterResults.innerHTML = "";
+        records.forEach((record) => {
+          const row = document.createElement("tr");
+          row.innerHTML = `
+            <td class="fw-semibold"></td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td class="text-end"><button type="button" class="btn btn-sm btn-primary">Select</button></td>
+          `;
+          row.dataset.selectable = "true";
+          row.children[0].textContent = record.patientName || "";
+          row.children[1].textContent = record.phoneNumber || "";
+          row.children[2].textContent = record.fatherOrHusbandName || "";
+          row.children[3].textContent = record.employeeDistinguishingNo || "";
+          row.children[4].textContent = record.natureOfJob || "";
+          row.children[5].textContent = record.department || "";
+          row.querySelector("button").addEventListener("click", () => applyEmployeeMasterRecord(record));
+          row.addEventListener("dblclick", () => applyEmployeeMasterRecord(record));
+          employeeMasterResults.appendChild(row);
+        });
+        highlightEmployeeRow();
+      };
+
+      const searchEmployeeMaster = async () => {
+        const term = employeeMasterSearchText?.value.trim() || "";
+        if (!employeeMasterModal) {
+          return;
+        }
+
+        employeeMasterResults.innerHTML = `<tr><td colspan="7" class="text-muted text-center py-4">Searching...</td></tr>`;
+        const response = await fetch(`@Url.Action("SearchEmployeeMaster", "Records")?term=${encodeURIComponent(term)}&page=${employeeMasterPage}`, {
+          headers: { "Accept": "application/json" }
+        });
+        renderEmployeeMasterResults(await response.json());
+      };
+
+      patientNameInput?.addEventListener("keydown", (event) => {
+        if (!event.ctrlKey || event.key !== "ArrowDown") {
+          return;
+        }
+
+        event.preventDefault();
+        employeeMasterPage = 1;
+        employeeMasterSearchText.value = patientNameInput.value.trim();
+        employeeMasterModal?.show();
+        window.setTimeout(() => {
+          employeeMasterSearchText?.focus();
+          employeeMasterSearchText?.select();
+          searchEmployeeMaster();
+        }, 150);
+      });
+
+      document.querySelector(".master-open-button[data-target-input='#PatientName']")?.addEventListener("click", () => {
+        employeeMasterPage = 1;
+        employeeMasterSearchText.value = patientNameInput.value.trim();
+        employeeMasterModal?.show();
+        window.setTimeout(() => {
+          employeeMasterSearchText?.focus();
+          employeeMasterSearchText?.select();
+          searchEmployeeMaster();
+        }, 150);
+      });
+
+      employeeMasterSearchText?.addEventListener("input", () => {
+        window.clearTimeout(employeeSearchTimeout);
+        employeeSearchTimeout = window.setTimeout(() => {
+          employeeMasterPage = 1;
+          searchEmployeeMaster();
+        }, 250);
+      });
+
+      const handleEmployeeMasterNavigation = (event) => {
+        const rows = [...employeeMasterResults.querySelectorAll("tr[data-selectable='true']")];
+        if (!rows.length) return;
+        if (event.key === "ArrowDown") {
+          event.preventDefault();
+          selectedEmployeeRowIndex = Math.min(selectedEmployeeRowIndex + 1, rows.length - 1);
+          highlightEmployeeRow();
+        } else if (event.key === "ArrowUp") {
+          event.preventDefault();
+          selectedEmployeeRowIndex = Math.max(selectedEmployeeRowIndex - 1, 0);
+          highlightEmployeeRow();
+        } else if (event.key === "Enter") {
+          event.preventDefault();
+          rows[selectedEmployeeRowIndex]?.querySelector("button")?.click();
+        }
+      };
+
+      employeeMasterSearchText?.addEventListener("keydown", handleEmployeeMasterNavigation);
+
+      employeeMasterModalElement?.addEventListener("keydown", (event) => {
+        if (event.target === employeeMasterSearchText) {
+          return;
+        }
+
+        handleEmployeeMasterNavigation(event);
+      });
+
+      employeeMasterPrev?.addEventListener("click", () => {
+        if (employeeMasterPage > 1) {
+          employeeMasterPage--;
+          searchEmployeeMaster();
+        }
+      });
+
+      employeeMasterNext?.addEventListener("click", () => {
+        if (employeeMasterPage * 10 < employeeMasterTotal) {
+          employeeMasterPage++;
+          searchEmployeeMaster();
+        }
+      });
+
+      const highlightSimpleRow = () => {
+        simpleMasterResults.querySelectorAll(".list-group-item").forEach((row, index) => {
+          row.classList.toggle("active", index === selectedSimpleRowIndex);
+        });
+      };
+
+      const renderSimpleMasterResults = (payload) => {
+        const values = payload.items || [];
+        simpleMasterTotal = payload.total || 0;
+        const totalPages = Math.max(Math.ceil(simpleMasterTotal / 10), 1);
+        simpleMasterPageInfo.textContent = `Page ${simpleMasterPage} of ${totalPages}`;
+        simpleMasterPrev.disabled = simpleMasterPage <= 1;
+        simpleMasterNext.disabled = simpleMasterPage >= totalPages;
+        selectedSimpleRowIndex = values.length ? 0 : -1;
+
+        if (!values.length) {
+          simpleMasterResults.innerHTML = `<div class="text-muted text-center py-4">No matching records found. New values will be saved automatically.</div>`;
+          return;
+        }
+
+        simpleMasterResults.innerHTML = "";
+        values.forEach((value) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "list-group-item list-group-item-action";
+          button.textContent = value;
+          button.addEventListener("click", () => {
+            if (!activeSimpleMasterInput) {
+              return;
+            }
+
+            isApplyingSimpleMasterValue = true;
+            activeSimpleMasterInput.value = value;
+            activeSimpleMasterInput.dispatchEvent(new Event("change", { bubbles: true }));
+            simpleMasterModal?.hide();
+            window.setTimeout(() => {
+              isApplyingSimpleMasterValue = false;
+            }, 0);
+          });
+          simpleMasterResults.appendChild(button);
+        });
+        highlightSimpleRow();
+      };
+
+      const searchSimpleMaster = async () => {
+        const input = activeSimpleMasterInput;
+        const term = simpleMasterSearchText?.value.trim() || "";
+        if (!simpleMasterModal || !input) {
+          return;
+        }
+
+        simpleMasterModalTitle.textContent = `Select ${input.dataset.masterLabel || "Value"}`;
+        simpleMasterResults.innerHTML = `<div class="text-muted text-center py-4">Searching...</div>`;
+
+        const response = await fetch(`@Url.Action("SearchSimpleMaster", "Records")?type=${encodeURIComponent(input.dataset.masterType)}&term=${encodeURIComponent(term)}&page=${simpleMasterPage}`, {
+          headers: { "Accept": "application/json" }
+        });
+        renderSimpleMasterResults(await response.json());
+      };
+
+      document.querySelectorAll(".simple-master-input").forEach((input) => {
+        input.addEventListener("keydown", (event) => {
+          if (!event.ctrlKey || event.key !== "ArrowDown") {
+            return;
+          }
+
+          event.preventDefault();
+          activeSimpleMasterInput = input;
+          simpleMasterPage = 1;
+          simpleMasterModalTitle.textContent = `Select ${input.dataset.masterLabel || "Value"}`;
+          simpleMasterSearchText.value = input.value.trim();
+          simpleMasterModal?.show();
+          window.setTimeout(() => {
+            simpleMasterSearchText?.focus();
+            simpleMasterSearchText?.select();
+            searchSimpleMaster();
+          }, 150);
+        });
+      });
+
+      document.querySelectorAll(".master-open-button[data-target-input]:not([data-target-input='#PatientName'])").forEach((button) => {
+        button.addEventListener("click", () => {
+          const input = document.querySelector(button.dataset.targetInput);
+          if (!input) {
+            return;
+          }
+
+          activeSimpleMasterInput = input;
+          simpleMasterPage = 1;
+          simpleMasterModalTitle.textContent = `Select ${input.dataset.masterLabel || "Value"}`;
+          simpleMasterSearchText.value = input.value.trim();
+          simpleMasterModal?.show();
+          window.setTimeout(() => {
+            simpleMasterSearchText?.focus();
+            simpleMasterSearchText?.select();
+            searchSimpleMaster();
+          }, 150);
+        });
+      });
+
+      simpleMasterSearchText?.addEventListener("input", () => {
+          window.clearTimeout(simpleMasterSearchTimeout);
+          simpleMasterSearchTimeout = window.setTimeout(() => {
+            simpleMasterPage = 1;
+            searchSimpleMaster();
+          }, 250);
+      });
+
+      const handleSimpleMasterNavigation = (event) => {
+        const rows = [...simpleMasterResults.querySelectorAll(".list-group-item")];
+        if (!rows.length) return;
+        if (event.key === "ArrowDown") {
+          event.preventDefault();
+          selectedSimpleRowIndex = Math.min(selectedSimpleRowIndex + 1, rows.length - 1);
+          highlightSimpleRow();
+        } else if (event.key === "ArrowUp") {
+          event.preventDefault();
+          selectedSimpleRowIndex = Math.max(selectedSimpleRowIndex - 1, 0);
+          highlightSimpleRow();
+        } else if (event.key === "Enter") {
+          event.preventDefault();
+          rows[selectedSimpleRowIndex]?.click();
+        }
+      };
+
+      simpleMasterSearchText?.addEventListener("keydown", handleSimpleMasterNavigation);
+
+      simpleMasterModalElement?.addEventListener("keydown", (event) => {
+        if (event.target === simpleMasterSearchText) {
+          return;
+        }
+
+        handleSimpleMasterNavigation(event);
+      });
+
+      simpleMasterPrev?.addEventListener("click", () => {
+        if (simpleMasterPage > 1) {
+          simpleMasterPage--;
+          searchSimpleMaster();
+        }
+      });
+
+      simpleMasterNext?.addEventListener("click", () => {
+        if (simpleMasterPage * 10 < simpleMasterTotal) {
+          simpleMasterPage++;
+          searchSimpleMaster();
+        }
+      });
+
+      dateOfBirth?.addEventListener("change", calculateAgeFromDob);
+      ageInput?.addEventListener("change", calculateDobFromAge);
+      yearOfEmployment?.addEventListener("input", calculateEmploymentYears);
+      yearsOfEmployment?.addEventListener("input", calculateEmploymentYear);
+      heightCmInput?.addEventListener("input", calculateBmi);
+      weightKgInput?.addEventListener("input", calculateBmi);
+
+      const setImagePreview = (container, file) => {
+        if (!file) {
+          return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = () => {
+          container.innerHTML = `<img src="${reader.result}" alt="">`;
+        };
+        reader.readAsDataURL(file);
+      };
+
+      const signaturePoint = (event) => {
+        const rect = signaturePadCanvas.getBoundingClientRect();
+        return {
+          x: (event.clientX - rect.left) * (signaturePadCanvas.width / rect.width),
+          y: (event.clientY - rect.top) * (signaturePadCanvas.height / rect.height)
+        };
+      };
+
+      const clampSignaturePoint = (value, max) => {
+        return Math.min(Math.max(value, 0), Math.max(max - 1, 0));
+      };
+
+      const signaturePointFromViewport = (event) => {
+        const viewportWidth = Math.max(window.innerWidth, 1);
+        const viewportHeight = Math.max(window.innerHeight, 1);
+        return {
+          x: clampSignaturePoint((event.clientX / viewportWidth) * signaturePadCanvas.width, signaturePadCanvas.width),
+          y: clampSignaturePoint((event.clientY / viewportHeight) * signaturePadCanvas.height, signaturePadCanvas.height)
+        };
+      };
+
+      const startSignatureStroke = (event) => {
+        if (!signaturePadContext || signaturePadCanvas.style.display === "none") {
+          return;
+        }
+
+        signaturePadCanvas.setPointerCapture(event.pointerId);
+        signaturePadDrawing = true;
+        const point = signaturePoint(event);
+        signaturePadContext.beginPath();
+        signaturePadContext.moveTo(point.x, point.y);
+        event.stopPropagation();
+        event.preventDefault();
+      };
+
+      const drawSignatureStroke = (event) => {
+        if (!signaturePadDrawing) {
+          return;
+        }
+
+        const point = signaturePoint(event);
+        signaturePadContext.lineTo(point.x, point.y);
+        signaturePadContext.stroke();
+        signaturePadHasInk = true;
+        captureSignatureDeviceButton.disabled = false;
+        event.stopPropagation();
+        event.preventDefault();
+      };
+
+      const stopSignatureStroke = (event) => {
+        signaturePadDrawing = false;
+        if (event?.pointerId !== undefined && signaturePadCanvas.hasPointerCapture(event.pointerId)) {
+          signaturePadCanvas.releasePointerCapture(event.pointerId);
+        }
+        event?.stopPropagation?.();
+        event?.preventDefault?.();
+      };
+
+      const resizeSignaturePad = () => {
+        const width = Math.max(Math.floor(signaturePreview.clientWidth), 320);
+        const height = Math.max(Math.floor(signaturePreview.clientHeight), 140);
+        signaturePadCanvas.width = width;
+        signaturePadCanvas.height = height;
+        signaturePadContext = signaturePadCanvas.getContext("2d");
+        signaturePadContext.lineWidth = 2.2;
+        signaturePadContext.lineCap = "round";
+        signaturePadContext.lineJoin = "round";
+        signaturePadContext.strokeStyle = "#0b1f8f";
+      };
+
+      const clearSignaturePad = () => {
+        if (!signaturePadContext) {
+          resizeSignaturePad();
+        }
+        signaturePadContext.clearRect(0, 0, signaturePadCanvas.width, signaturePadCanvas.height);
+        signaturePadHasInk = false;
+        captureSignatureDeviceButton.disabled = true;
+      };
+
+      const clearSignaturePreviewImage = () => {
+        signaturePreview.querySelector("img")?.remove();
+      };
+
+      const showSignaturePlaceholder = (htmlText) => {
+        if (!signaturePreviewPlaceholder) {
+          return;
+        }
+
+        signaturePreviewPlaceholder.innerHTML = htmlText;
+        signaturePreviewPlaceholder.classList.remove("d-none");
+      };
+
+      const hideSignaturePlaceholder = () => {
+        signaturePreviewPlaceholder?.classList.add("d-none");
+      };
+
+      const showSignatureImage = (src, altText) => {
+        clearSignaturePreviewImage();
+        const image = document.createElement("img");
+        image.src = src;
+        image.alt = altText;
+        signaturePreview.appendChild(image);
+        signaturePadCanvas.style.display = "none";
+        hideSignaturePlaceholder();
+      };
+
+      const showSignaturePad = () => {
+        signatureUpload.value = "";
+        clearSignaturePreviewImage();
+        hideSignaturePlaceholder();
+        signaturePadCanvas.style.display = "block";
+        resizeSignaturePad();
+        clearSignaturePad();
+      };
+
+      const loadSignatureDevices = async () => {
+        const options = [`<option value="manual">Manual Signature Pad</option>`];
+        if (!("hid" in navigator)) {
+          signatureHidDevices = [];
+          options.push(`<option value="unsupported">Browser does not support signature devices</option>`);
+          signatureDeviceSelect.innerHTML = options.join("");
+          return;
+        }
+
+        try {
+          signatureHidDevices = await navigator.hid.getDevices();
+          signatureHidDevices.forEach((device, index) => {
+            const name = device.productName || `Signature Device ${index + 1}`;
+            options.push(`<option value="hid:${index}">${name}</option>`);
+          });
+          options.push(`<option value="pair_new">Pair New Device...</option>`);
+        } catch {
+          signatureHidDevices = [];
+          options.push(`<option value="error">Unable to read signature devices</option>`);
+        }
+
+        const selectedBefore = signatureDeviceSelect.value;
+        signatureDeviceSelect.innerHTML = options.join("");
+        if (selectedBefore && options.some(option => option.includes(`value="${selectedBefore}"`))) {
+          signatureDeviceSelect.value = selectedBefore;
+        }
+      };
+
+      const stopCamera = () => {
+        activeStream?.getTracks().forEach(track => track.stop());
+        activeStream = null;
+      };
+
+      const isSignatureDeviceModeActive = () => {
+        return !signatureDeviceControls.classList.contains("d-none") && signaturePadCanvas.style.display !== "none";
+      };
+
+      const stopSignatureGlobalCapture = () => {
+        signatureGlobalCaptureEnabled = false;
+        signaturePadDrawing = false;
+        document.body.classList.remove("signature-capture-active");
+      };
+
+      const startSignatureGlobalCapture = () => {
+        signatureGlobalCaptureEnabled = true;
+        signaturePadDrawing = false;
+        document.body.classList.add("signature-capture-active");
+      };
+
+      const applyPhotoMode = (mode) => {
+        const isCameraMode = mode === "camera";
+        photoFileControls.classList.toggle("d-none", isCameraMode);
+        photoCameraControls.classList.toggle("d-none", !isCameraMode);
+        if (!isCameraMode) {
+          stopCamera();
+          cameraPreview.classList.add("d-none");
+          photoPreview.classList.remove("d-none");
+        }
+      };
+
+      const applySignatureMode = (mode) => {
+        const isDeviceMode = mode === "device";
+        signatureFileControls.classList.toggle("d-none", isDeviceMode);
+        signatureDeviceControls.classList.toggle("d-none", !isDeviceMode);
+        if (!isDeviceMode) {
+          signaturePadCanvas.style.display = "none";
+          stopSignatureGlobalCapture();
+        }
+      };
+
+      const loadCameras = async () => {
+        if (!navigator.mediaDevices?.enumerateDevices) {
+          cameraSelect.innerHTML = `<option>No camera available</option>`;
+          startCameraButton.disabled = true;
+          return;
+        }
+
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const cameras = devices.filter(device => device.kind === "videoinput");
+        cameraSelect.innerHTML = cameras.length
+          ? cameras.map((camera, index) => `<option value="${camera.deviceId}">${camera.label || `Camera ${index + 1}`}</option>`).join("")
+          : `<option>No camera available</option>`;
+        startCameraButton.disabled = cameras.length === 0;
+      };
+
+      photoUpload?.addEventListener("change", () => {
+        capturedPhotoDataUrl.value = "";
+        stopCamera();
+        cameraPreview.classList.add("d-none");
+        photoPreview.classList.remove("d-none");
+        setImagePreview(photoPreview, photoUpload.files[0]);
+      });
+
+      signatureUpload?.addEventListener("change", () => {
+        stopSignatureGlobalCapture();
+        const file = signatureUpload.files[0];
+        if (!file) {
+          signaturePadCanvas.style.display = "none";
+          showSignaturePlaceholder("SIGNATURE<br>NOT UPLOADED");
+          return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = () => {
+          showSignatureImage(String(reader.result), "Uploaded employee signature");
+        };
+        reader.readAsDataURL(file);
+      });
+
+      startSignatureDeviceButton?.addEventListener("click", async () => {
+        if ("hid" in navigator) {
+          try {
+            const selectedValue = signatureDeviceSelect.value;
+            const shouldPairNew =
+              selectedValue === "pair_new" || (selectedValue === "manual" && signatureHidDevices.length === 0);
+            if (shouldPairNew) {
+              const requested = await navigator.hid.requestDevice({ filters: [] });
+              if (requested.length > 0) {
+                await loadSignatureDevices();
+                showToast(`${requested.length} signature device selected.`);
+              }
+            }
+          } catch {
+            // User canceled device selection.
+          }
+        }
+
+        showSignaturePad();
+        startSignatureGlobalCapture();
+      });
+
+      clearSignaturePadButton?.addEventListener("click", () => {
+        if (signaturePadCanvas.style.display === "none") {
+          showSignaturePad();
+          return;
+        }
+
+        clearSignaturePad();
+      });
+
+      captureSignatureDeviceButton?.addEventListener("click", () => {
+        if (!signaturePadHasInk) {
+          showToast("Please sign on pad before capture.", "warning");
+          return;
+        }
+
+        const dataUrl = signaturePadCanvas.toDataURL("image/png");
+        showSignatureImage(dataUrl, "Captured employee signature");
+        signaturePadCanvas.toBlob((blob) => {
+          if (!blob) {
+            return;
+          }
+
+          const file = new File([blob], "signature-device-capture.png", { type: "image/png" });
+          const transfer = new DataTransfer();
+          transfer.items.add(file);
+          signatureUpload.files = transfer.files;
+        }, "image/png");
+        stopSignatureGlobalCapture();
+      });
+
+      startCameraButton?.addEventListener("click", async () => {
+        stopCamera();
+        const deviceId = cameraSelect.value;
+        activeStream = await navigator.mediaDevices.getUserMedia({
+          video: deviceId ? { deviceId: { exact: deviceId } } : { facingMode: preferredFacingMode }
+        });
+        cameraPreview.srcObject = activeStream;
+        cameraPreview.classList.remove("d-none");
+        photoPreview.classList.add("d-none");
+        capturePhotoButton.disabled = false;
+      });
+
+      switchCameraButton?.addEventListener("click", async () => {
+        preferredFacingMode = preferredFacingMode === "environment" ? "user" : "environment";
+        cameraSelect.value = "";
+        startCameraButton?.click();
+      });
+
+      capturePhotoButton?.addEventListener("click", () => {
+        photoCanvas.width = cameraPreview.videoWidth;
+        photoCanvas.height = cameraPreview.videoHeight;
+        photoCanvas.getContext("2d").drawImage(cameraPreview, 0, 0);
+        capturedPhotoDataUrl.value = photoCanvas.toDataURL("image/png");
+        photoUpload.value = "";
+        photoPreview.innerHTML = `<img src="${capturedPhotoDataUrl.value}" alt="Captured employee photo">`;
+        photoPreview.classList.remove("d-none");
+        cameraPreview.classList.add("d-none");
+        stopCamera();
+      });
+
+      cameraSelect?.addEventListener("change", () => {
+        capturePhotoButton.disabled = true;
+      });
+
+      signaturePadCanvas?.addEventListener("pointerdown", startSignatureStroke);
+      signaturePadCanvas?.addEventListener("pointermove", drawSignatureStroke);
+      signaturePadCanvas?.addEventListener("pointerup", stopSignatureStroke);
+      signaturePadCanvas?.addEventListener("pointerleave", stopSignatureStroke);
+      signaturePadCanvas?.addEventListener("pointercancel", stopSignatureStroke);
+      signaturePadCanvas?.addEventListener("contextmenu", (event) => event.preventDefault());
+
+      document.addEventListener("pointerdown", (event) => {
+        if (!signatureGlobalCaptureEnabled || !isSignatureDeviceModeActive()) {
+          return;
+        }
+        if (event.target?.closest?.("#signatureDeviceControls")) {
+          return;
+        }
+        if ((event.buttons & 1) !== 1) {
+          return;
+        }
+
+        if (!signaturePadContext) {
+          resizeSignaturePad();
+        }
+        const point = signaturePointFromViewport(event);
+        signaturePadContext.beginPath();
+        signaturePadContext.moveTo(point.x, point.y);
+        signaturePadDrawing = true;
+        event.preventDefault();
+        event.stopPropagation();
+      }, true);
+
+      document.addEventListener("pointermove", (event) => {
+        if (!signatureGlobalCaptureEnabled || !isSignatureDeviceModeActive()) {
+          return;
+        }
+        if ((event.buttons & 1) !== 1) {
+          signaturePadDrawing = false;
+          return;
+        }
+        if (event.target?.closest?.("#signatureDeviceControls")) {
+          return;
+        }
+
+        if (!signaturePadContext) {
+          resizeSignaturePad();
+        }
+        const point = signaturePointFromViewport(event);
+        if (!signaturePadDrawing) {
+          signaturePadContext.beginPath();
+          signaturePadContext.moveTo(point.x, point.y);
+          signaturePadDrawing = true;
+        } else {
+          signaturePadContext.lineTo(point.x, point.y);
+          signaturePadContext.stroke();
+          signaturePadHasInk = true;
+          captureSignatureDeviceButton.disabled = false;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+      }, true);
+
+      document.addEventListener("pointerup", (event) => {
+        if (!signatureGlobalCaptureEnabled) {
+          return;
+        }
+
+        signaturePadDrawing = false;
+        if (isSignatureDeviceModeActive()) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      }, true);
+
+      photoModeRadios.forEach((radio) => {
+        radio.addEventListener("change", () => applyPhotoMode(radio.value));
+      });
+
+      signatureModeRadios.forEach((radio) => {
+        radio.addEventListener("change", () => applySignatureMode(radio.value));
+      });
+
+      loadCameras();
+      loadSignatureDevices();
+      applyPhotoMode(document.querySelector(".photo-mode-radio:checked")?.value || "file");
+      applySignatureMode(document.querySelector(".signature-mode-radio:checked")?.value || "file");
+    })();
+  </script>
+}

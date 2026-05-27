@@ -1,0 +1,282 @@
+@model ReportsIndexViewModel
+@{
+    ViewData["Title"] = "Reports";
+}
+
+<style>
+    .reports-loader-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.35);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        z-index: 2000;
+        pointer-events: all;
+    }
+
+    .reports-loader-overlay.active {
+        display: flex;
+    }
+
+    .reports-loader-card {
+        min-width: 240px;
+        background: #fff;
+        border-radius: 10px;
+        box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18);
+        padding: 16px 20px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-weight: 600;
+        color: #1f2937;
+    }
+
+    body.reports-loading {
+        overflow: hidden;
+    }
+</style>
+
+@* <div class="dashboard-header"> *@
+@*     <div> *@
+@*         <h1 class="h3 mb-1">Reports</h1> *@
+@*         <p class="text-muted mb-0">Summary reports for patient records and users.</p> *@
+@*     </div> *@
+@* </div> *@
+
+<div class="user-info-card">
+    <div class="user-info-header">
+        <span class="action-icon"><i class="bi bi-file-earmark-excel" aria-hidden="true"></i></span>
+        <div>
+            <h2>Patient Report Export</h2>
+            <div class="text-muted small">Download patient data by registration date.</div>
+        </div>
+    </div>
+
+    <form asp-action="DownloadPatientReport" method="get" class="row g-3 align-items-end" id="reportExportForm">
+        <div class="col-md-4">
+            <label class="form-label" for="fromDate">From Date</label>
+            <input class="form-control" id="fromDate" name="fromDate" type="date">
+        </div>
+        <div class="col-md-4">
+            <label class="form-label" for="toDate">To Date</label>
+            <input class="form-control" id="toDate" name="toDate" type="date">
+        </div>
+        <div class="col-md-4">
+            <button type="submit" class="btn btn-success w-100">Download Excel</button>
+        </div>
+    </form>
+</div>
+
+<div class="user-info-card mt-3">
+    <div class="user-info-header">
+        <span class="action-icon"><i class="bi bi-files" aria-hidden="true"></i></span>
+        <div>
+            <h2>Multiple Report Export</h2>
+            <div class="text-muted small">Search by registration range and download reports in bulk.</div>
+        </div>
+    </div>
+
+    <form asp-action="Index" method="get" class="row g-3 align-items-end" id="registrationRangeSearchForm">
+        <div class="col-md-4">
+            <label class="form-label" for="fromRegistration">From Registration</label>
+            <input class="form-control" id="fromRegistration" name="fromRegistration" type="text" inputmode="numeric" pattern="[0-9]*" value="@(Model.FromRegistration?.ToString() ?? string.Empty)" placeholder="202600001">
+        </div>
+        <div class="col-md-4">
+            <label class="form-label" for="toRegistration">To Registration</label>
+            <input class="form-control" id="toRegistration" name="toRegistration" type="text" inputmode="numeric" pattern="[0-9]*" value="@(Model.ToRegistration?.ToString() ?? string.Empty)" placeholder="202600005">
+        </div>
+        <div class="col-md-4">
+            <button type="submit" class="btn btn-primary w-100">Search</button>
+        </div>
+    </form>
+
+    @if (Model.HasRangeSearch && Model.TotalRangeRecords > 0)
+    {
+        <div class="mt-3">
+            <div class="small text-muted mb-3">
+                Records found: <strong>@Model.TotalRangeRecords</strong>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2">
+                <a asp-action="DownloadRangeReports" asp-route-fromRegistration="@Model.FromRegistration" asp-route-toRegistration="@Model.ToRegistration" asp-route-reportType="Form31A" class="btn btn-outline-secondary bulk-report-download" data-report-name="Form 31A">Form 31A</a>
+                <a asp-action="DownloadRangeReports" asp-route-fromRegistration="@Model.FromRegistration" asp-route-toRegistration="@Model.ToRegistration" asp-route-reportType="Form30" class="btn btn-outline-secondary bulk-report-download" data-report-name="Form 30">Form 30</a>
+                <a asp-action="DownloadRangeReports" asp-route-fromRegistration="@Model.FromRegistration" asp-route-toRegistration="@Model.ToRegistration" asp-route-reportType="Blood" class="btn btn-outline-secondary bulk-report-download" data-report-name="Blood Report">Blood Report</a>
+                <a asp-action="DownloadRangeReports" asp-route-fromRegistration="@Model.FromRegistration" asp-route-toRegistration="@Model.ToRegistration" asp-route-reportType="XRay" class="btn btn-outline-secondary bulk-report-download" data-report-name="X-Ray Report">X-Ray Report</a>
+            </div>
+        </div>
+    }
+    else if (Model.HasRangeSearch)
+    {
+        <div class="mt-3 small text-muted">No records found for selected registration range.</div>
+    }
+</div>
+
+<div id="reportsLoaderOverlay" class="reports-loader-overlay" aria-hidden="true">
+    <div class="reports-loader-card" role="status" aria-live="polite">
+        <span class="spinner-border spinner-border-sm text-primary" aria-hidden="true"></span>
+        <span id="reportsLoaderText">Processing...</span>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const reportsLoaderOverlay = document.getElementById("reportsLoaderOverlay");
+        const reportsLoaderText = document.getElementById("reportsLoaderText");
+        const startRangeJobUrl = '@Url.Action("StartRangeReportGeneration", "Reports")';
+        const getRangeJobStatusUrl = '@Url.Action("GetRangeReportGenerationStatus", "Reports")';
+        const downloadRangeJobUrl = '@Url.Action("DownloadRangeReportGeneration", "Reports")';
+        let activeJobPollHandle = null;
+
+        const showReportsLoader = (text) => {
+            if (reportsLoaderText && text) {
+                reportsLoaderText.textContent = text;
+            }
+            reportsLoaderOverlay?.classList.add("active");
+            document.body.classList.add("reports-loading");
+        };
+
+        const hideReportsLoader = () => {
+            reportsLoaderOverlay?.classList.remove("active");
+            document.body.classList.remove("reports-loading");
+            if (activeJobPollHandle) {
+                window.clearInterval(activeJobPollHandle);
+                activeJobPollHandle = null;
+            }
+        };
+
+        const showWarningToast = (message) => {
+            const toastElement = document.createElement("div");
+            toastElement.className = "toast app-toast align-items-center text-bg-warning border-0";
+            toastElement.setAttribute("role", "alert");
+            toastElement.setAttribute("aria-live", "assertive");
+            toastElement.setAttribute("aria-atomic", "true");
+            toastElement.innerHTML = `
+                <div class="d-flex">
+                    <div class="toast-body">${message}</div>
+                    <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+                </div>`;
+
+            let container = document.querySelector(".app-toast-container");
+            if (!container) {
+                container = document.createElement("div");
+                container.className = "toast-container app-toast-container position-fixed top-0 end-0 p-3";
+                document.body.appendChild(container);
+            }
+
+            container.appendChild(toastElement);
+            bootstrap.Toast.getOrCreateInstance(toastElement).show();
+        };
+
+        document.getElementById("reportExportForm")?.addEventListener("submit", (event) => {
+            const fromDate = document.getElementById("fromDate")?.value;
+            const toDate = document.getElementById("toDate")?.value;
+
+            if (fromDate && toDate) {
+                showReportsLoader("Downloading Excel report...");
+                return;
+            }
+
+            event.preventDefault();
+            showWarningToast("Please select From Date and To Date.");
+        });
+
+        document.getElementById("registrationRangeSearchForm")?.addEventListener("submit", (event) => {
+            const fromRegistration = document.getElementById("fromRegistration")?.value.trim();
+            const toRegistration = document.getElementById("toRegistration")?.value.trim();
+
+            if (fromRegistration && toRegistration) {
+                showReportsLoader("Searching records...");
+                return;
+            }
+
+            event.preventDefault();
+            showWarningToast("Please select From Registration and To Registration.");
+        });
+
+        document.querySelectorAll(".bulk-report-download").forEach((link) => {
+            link.addEventListener("click", async (event) => {
+                event.preventDefault();
+                const reportName = link.dataset.reportName || link.textContent.trim() || "Report";
+                showReportsLoader(`Generating ${reportName}...`);
+
+                const fromRegistration = document.getElementById("fromRegistration")?.value.trim();
+                const toRegistration = document.getElementById("toRegistration")?.value.trim();
+                const reportType = new URL(link.href, window.location.origin).searchParams.get("reportType");
+                if (!fromRegistration || !toRegistration || !reportType) {
+                    hideReportsLoader();
+                    showWarningToast("Please search registration range before downloading reports.");
+                    return;
+                }
+
+                try {
+                    const startResponse = await fetch(startRangeJobUrl, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
+                        body: new URLSearchParams({
+                            fromRegistration,
+                            toRegistration,
+                            reportType
+                        })
+                    });
+
+                    const startPayload = await startResponse.json();
+                    if (!startResponse.ok || !startPayload.jobId) {
+                        hideReportsLoader();
+                        showWarningToast(startPayload.message || "Unable to start report generation.");
+                        return;
+                    }
+
+                    const jobId = startPayload.jobId;
+                    if (activeJobPollHandle) {
+                        window.clearInterval(activeJobPollHandle);
+                        activeJobPollHandle = null;
+                    }
+
+                    const pollJobStatus = async () => {
+                        try {
+                            const statusResponse = await fetch(`${getRangeJobStatusUrl}?jobId=${encodeURIComponent(jobId)}`, {
+                                headers: { "Accept": "application/json" }
+                            });
+                            const statusPayload = await statusResponse.json();
+                            if (!statusResponse.ok) {
+                                hideReportsLoader();
+                                showWarningToast(statusPayload.message || "Unable to fetch generation progress.");
+                                return;
+                            }
+
+                            if (statusPayload.reportName) {
+                                reportsLoaderText.textContent = `Generating ${statusPayload.reportName}...`;
+                            }
+
+                            if (statusPayload.isFailed) {
+                                hideReportsLoader();
+                                showWarningToast(statusPayload.errorMessage || "Report generation failed.");
+                                return;
+                            }
+
+                            if (statusPayload.isCompleted) {
+                                window.location.href = `${downloadRangeJobUrl}?jobId=${encodeURIComponent(jobId)}`;
+                                window.setTimeout(hideReportsLoader, 1200);
+                            }
+                        } catch {
+                            hideReportsLoader();
+                            showWarningToast("Unable to fetch generation progress.");
+                        }
+                    };
+
+                    await pollJobStatus();
+                    activeJobPollHandle = window.setInterval(pollJobStatus, 1000);
+                } catch {
+                    hideReportsLoader();
+                    showWarningToast("Unable to start report generation.");
+                }
+            });
+        });
+
+        window.addEventListener("pageshow", hideReportsLoader);
+        window.addEventListener("focus", () => {
+            window.setTimeout(hideReportsLoader, 400);
+        });
+    </script>
+}

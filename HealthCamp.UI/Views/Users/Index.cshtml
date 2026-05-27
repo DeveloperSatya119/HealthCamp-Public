@@ -1,0 +1,128 @@
+@model UserIndexViewModel
+@{
+    ViewData["Title"] = "User Master";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        @* <h1 class="h3 mb-1">User Master</h1> *@
+        @* <p class="text-muted mb-0">Admin, Viewer and User role management.</p> *@
+    </div>
+    <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#createUserModal">Create User</button>
+</div>
+
+@if (TempData["Error"] is string error)
+{
+    <div class="alert alert-warning">@error</div>
+}
+
+<div class="table-responsive">
+    <table class="table table-striped align-middle">
+        <thead>
+        <tr>
+            <th>Name</th>
+            <th>Username</th>
+            <th>Role</th>
+            <th>Status</th>
+            <th class="text-end">Actions</th>
+        </tr>
+        </thead>
+        <tbody>
+        @foreach (var user in Model.Users)
+        {
+            var editModalId = $"editUserModal{user.Id}";
+            <tr>
+                <td>@user.FullName</td>
+                <td>@user.UserName</td>
+                <td>@user.Role</td>
+                <td>
+                    <span class="badge @(user.IsActive ? "bg-success" : "bg-secondary")">@(user.IsActive ? "Active" : "Inactive")</span>
+                </td>
+                <td class="text-end">
+                    <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#@editModalId">Edit</button>
+                    <form asp-action="Delete" asp-route-id="@user.Id" method="post" class="d-inline">
+                        <button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('Delete this user?')">Delete</button>
+                    </form>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>
+
+@foreach (var user in Model.Users)
+{
+    var editModalId = $"editUserModal{user.Id}";
+    var editModel = Model.EditForm?.Id == user.Id
+        ? Model.EditForm
+        : new UserFormViewModel
+        {
+            Id = user.Id,
+            FullName = user.FullName,
+            UserName = user.UserName,
+            Role = user.Role,
+            IsActive = user.IsActive
+        };
+
+    <div class="modal fade" id="@editModalId" tabindex="-1" aria-labelledby="@($"{editModalId}Label")" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content">
+                <form asp-action="Edit" asp-route-id="@user.Id" method="post" class="row g-3 m-0">
+                    <div class="modal-header">
+                        <h2 class="modal-title h5" id="@($"{editModalId}Label")">Edit User</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <input name="Id" value="@editModel.Id" type="hidden">
+                        <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+                        <div class="row g-3">
+                            <partial name="_UserForm" model="editModel" />
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="submit" class="btn btn-success">Update</button>
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+}
+
+<div class="modal fade" id="createUserModal" tabindex="-1" aria-labelledby="createUserModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <form asp-action="Create" method="post" class="row g-3 m-0" data-loading-form>
+                <div class="modal-header">
+                    <h2 class="modal-title h5" id="createUserModalLabel">Create User</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+                    <div class="row g-3">
+                        <partial name="_UserForm" model="Model.CreateForm" />
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-success" data-loading-text="Saving...">Save</button>
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    @if (!string.IsNullOrWhiteSpace(Model.ActiveModalId))
+    {
+        <script>
+            document.addEventListener("DOMContentLoaded", () => {
+                const modal = document.getElementById("@Model.ActiveModalId");
+                if (modal) {
+                    bootstrap.Modal.getOrCreateInstance(modal).show();
+                }
+            });
+        </script>
+    }
+}
